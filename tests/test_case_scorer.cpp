@@ -103,14 +103,14 @@ int main() {
         assert(!fitScale(0.0, 6.5) && !fitScale(-1.0, 6.5));
     }
 
-    // Labels follow the design doc's bands.
+    // Labels follow the five sublevels (see test_dan_analyzer_model for the full set).
     assert(danLabelFor(6.50) == "6th Dan Mid");
-    assert(danLabelFor(6.00) == "6th Dan Low/Mid" && danLabelFor(6.34) == "6th Dan Low/Mid");
-    assert(danLabelFor(6.35) == "6th Dan Mid" && danLabelFor(6.64) == "6th Dan Mid");
-    assert(danLabelFor(6.65) == "6th Dan Mid/High" && danLabelFor(6.99) == "6th Dan Mid/High");
-    assert(danLabelFor(1.00) == "1st Dan Low/Mid" && danLabelFor(10.50) == "10th Dan Mid");
-    assert(danLabelFor(11.50) == "Alpha Mid" && danLabelFor(19.50) == "Iota Mid");
-    assert(danLabelFor(20.00) == "Iota Mid/High" && danLabelFor(20.01) == "Kappa" && danLabelFor(50.0) == "Kappa");
+    assert(danLabelFor(6.00) == "6th Dan Low" && danLabelFor(6.19) == "6th Dan Low");
+    assert(danLabelFor(6.20) == "6th Dan Mid/Low");
+    assert(danLabelFor(6.65) == "6th Dan Mid/High");
+    assert(danLabelFor(1.00) == "1st Dan Low" && danLabelFor(10.50) == "10th Dan Mid");
+    assert(danLabelFor(11.50) == "Alpha Dan Mid" && danLabelFor(19.50) == "Iota Dan Mid");
+    assert(danLabelFor(20.01) == "Kappa" && danLabelFor(50.0) == "Kappa");
     assert(danLabelFor(0.99) == "Below 1st Dan" && danLabelFor(50.01) == "Above 50.00");
 
     // The judge's view travels with the score: nothing here can pass it yet.

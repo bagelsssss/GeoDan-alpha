@@ -10,8 +10,7 @@
 //  - A trusted case file also gets a provisional score: the scale is fitted to one
 //    anchor, so no score is final until more verified anchors exist (A6).
 //
-// The label uses the design doc's bands (dan::ratingBandForScore), not the older
-// difficulty::danLabel.
+// The label comes from dan::danLabel (five sublevels, lower bound inclusive).
 #pragma once
 
 #include "case_to_evidence.hpp"
@@ -43,19 +42,7 @@ struct Score {
     std::vector<SectionScore> sections;
 };
 
-inline std::string danLabelFor(double score) {
-    if (!std::isfinite(score) || score < 1.0) return "Below 1st Dan";
-    const auto band = dan::ratingBandForScore(score);
-    if (!band.valid) return "Above 50.00";
-    if (band.kappa) return "Kappa";
-    static const char* ordinals[] = {"", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"};
-    static const char* greek[] = {"Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota"};
-    const std::string name = band.tierIndex <= 10 ? std::string(ordinals[band.tierIndex]) + " Dan"
-                                                  : std::string(greek[band.tierIndex - 11]);
-    const char* sub = band.subdivision == dan::DanSubdivision::LowMid ? "Low/Mid"
-                      : band.subdivision == dan::DanSubdivision::Mid ? "Mid" : "Mid/High";
-    return name + " " + sub;
-}
+inline std::string danLabelFor(double score) { return dan::danLabel(score); }
 
 inline const char* judgeStatusName(dan::JudgeStatus s) {
     switch (s) {

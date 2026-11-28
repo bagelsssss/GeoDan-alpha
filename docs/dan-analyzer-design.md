@@ -39,7 +39,7 @@ The Analyzer validates evidence and assigns a score on the 0.00–50.00 scale on
 4. `caseToEvidence` maps the case file into the evidence schema below. The judge validates it. Today it cannot pass: timing windows, Nerves and a route search are not produced.
 5. The interim scorer gives a provisional Dan score from the case file, with its reasons, until the judge can pass and enough verified anchors exist.
 
-Known gaps are in `docs/BUGLOG.md`: a hazard-free section has no clearance and the judge wants every active section validated (A15), two label schemes disagree (A17), and the one anchor does not reproduce on real Deadlocked sessions (A18).
+Known gaps are in `docs/BUGLOG.md`: a hazard-free section has no clearance and the judge wants every active section validated (A15), and the one anchor does not reproduce on real Deadlocked sessions (A18).
 
 ## Parser-to-Analyzer contract
 
@@ -129,12 +129,14 @@ ValidatedForCalibration means the evidence is structurally suitable for a later 
 
 The analyzed score is itself the Dan scale, from 0.00 to 50.00. It is not a separate score that is divided or converted into a Dan afterward.
 
-For every numbered Dan tier X (1st through 10th) and every Greek tier from Alpha through Iota, use the same subdivisions:
-- X.00 up to but excluding X.35: Low/Mid.
-- X.35 up to but excluding X.65: Mid.
-- X.65 up to the next whole tier: Mid/High.
+For every numbered Dan tier X (1st through 10th) and every Greek tier from Alpha through Iota, the same five sublevels apply, each 0.20 wide (the mania-tracker ranges):
+- X.00 to X.19: Low (`--`).
+- X.20 to X.39: Mid/Low (`-`).
+- X.40 to X.59: Mid.
+- X.60 to X.79: Mid/High (`+`).
+- X.80 to X.99: High (`++`).
 
-The displayed score is rounded to two decimal places before assigning its label. Thus 6.50 is 6th Dan Mid, 10.50 is 10th Dan Mid, 11.50 is Alpha Mid, and 19.50 is Iota Mid. Iota Mid/High includes 20.00; Kappa begins at 20.01 and continues through 50.00. Scores below 1.00 remain valid numeric scores but do not receive a Dan label under the currently specified bands.
+A value exactly on a boundary belongs to the upper sublevel: 1.20 is Mid/Low and 3.60 is Mid/High. The score is rounded to two decimal places before the label is assigned. 6.50 is 6th Dan Mid, 5.00 is 5th Dan Low, 11.50 is Alpha Dan Mid, and 20.00 is Iota Dan High. Kappa begins above 20.00 and runs to 50.00. Scores below 1.00 have no Dan label. One labeler (`dan::danLabel`) produces every label.
 
 ### Section contributions and raw level score
 
@@ -181,7 +183,7 @@ A level can be analyzed more than once. The result for that level is the mean of
 
 ### Open items for the anchor set
 
-- Label ranges: the five sublevels (`--`, `-`, plain, `+`, `++`) follow the mania-tracker ranges. Those ranges are not in the repo yet, so the labels in `ratingBandForScore` are not changed.
+- Label ranges: applied (five sublevels, lower bound inclusive).
 - Pass rule: the tolerance is not set. Candidates are ±0.15 around the estimate, or a fixed window such as 6.35 to 6.65.
 - Memory detection is parked. It will be added to the alternative-route prompt once the route search runs.
 

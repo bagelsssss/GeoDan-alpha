@@ -220,13 +220,18 @@ int main() {
 
 
     // Numeric score bands use the same X.00/X.35/X.65 rule for Dan and Alpha-Iota.
-    auto band = dan::ratingBandForScore(1.34);
-    assert(band.valid && !band.kappa && band.tierIndex == 1 &&
-           band.subdivision == dan::DanSubdivision::LowMid);
-    band = dan::ratingBandForScore(1.35);
-    assert(band.valid && band.tierIndex == 1 && band.subdivision == dan::DanSubdivision::Mid);
-    band = dan::ratingBandForScore(1.65);
-    assert(band.valid && band.tierIndex == 1 && band.subdivision == dan::DanSubdivision::MidHigh);
+    auto band = dan::ratingBandForScore(1.19);
+    assert(band.valid && band.tierIndex == 1 && band.subdivision == dan::DanSubdivision::Low);
+    band = dan::ratingBandForScore(1.20);      // boundary: upper sublevel
+    assert(band.valid && band.tierIndex == 1 && band.subdivision == dan::DanSubdivision::MidLow);
+    band = dan::ratingBandForScore(1.40);
+    assert(band.valid && band.subdivision == dan::DanSubdivision::Mid);
+    band = dan::ratingBandForScore(1.60);
+    assert(band.valid && band.subdivision == dan::DanSubdivision::MidHigh);
+    band = dan::ratingBandForScore(1.80);
+    assert(band.valid && band.subdivision == dan::DanSubdivision::High);
+    band = dan::ratingBandForScore(1.99);
+    assert(band.valid && band.tierIndex == 1 && band.subdivision == dan::DanSubdivision::High);
     band = dan::ratingBandForScore(6.50);
     assert(band.valid && band.tierIndex == 6 && band.subdivision == dan::DanSubdivision::Mid);
     band = dan::ratingBandForScore(10.50);
@@ -236,13 +241,26 @@ int main() {
     band = dan::ratingBandForScore(19.65);
     assert(band.valid && band.tierIndex == 19 && band.subdivision == dan::DanSubdivision::MidHigh);
     band = dan::ratingBandForScore(20.00);
-    assert(band.valid && band.tierIndex == 19 && band.subdivision == dan::DanSubdivision::MidHigh);
+    assert(band.valid && band.tierIndex == 19 && band.subdivision == dan::DanSubdivision::High);
     band = dan::ratingBandForScore(20.01);
     assert(band.valid && band.kappa);
     band = dan::ratingBandForScore(50.00);
     assert(band.valid && band.kappa);
     assert(!dan::ratingBandForScore(0.99).valid);
     assert(!dan::ratingBandForScore(50.01).valid);
+
+    // Labels: five sublevels, one labeler.
+    assert(dan::danLabel(6.50) == "6th Dan Mid");
+    assert(dan::danLabel(5.00) == "5th Dan Low" && dan::danLabel(5.19) == "5th Dan Low");
+    assert(dan::danLabel(5.20) == "5th Dan Mid/Low" && dan::danLabel(5.39) == "5th Dan Mid/Low");
+    assert(dan::danLabel(5.40) == "5th Dan Mid" && dan::danLabel(5.59) == "5th Dan Mid");
+    assert(dan::danLabel(5.60) == "5th Dan Mid/High" && dan::danLabel(5.79) == "5th Dan Mid/High");
+    assert(dan::danLabel(5.80) == "5th Dan High" && dan::danLabel(5.99) == "5th Dan High");
+    assert(dan::danLabel(6.00) == "6th Dan Low");
+    assert(dan::danLabel(11.00) == "Alpha Dan Low");
+    assert(dan::danLabel(17.75) == "Eta Dan Mid/High");
+    assert(dan::danLabel(20.00) == "Iota Dan High" && dan::danLabel(20.01) == "Kappa");
+    assert(dan::danLabel(0.5) == "Below 1st Dan" && dan::danLabel(50.5) == "Above 50.00");
 
     // Deadlocked is a designated 6.50 middle anchor, but has no invented raw score.
     const auto deadlockedAnchor = dan::deadlockedCalibrationAnchor();

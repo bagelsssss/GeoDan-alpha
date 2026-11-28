@@ -68,25 +68,6 @@ inline double levelDifficulty(const std::vector<ii_analyzer::Section>& sections)
     return total;
 }
 
-// Dan label for a value: rank from the integer part (1-10 ordinal, 11-20 Greek),
-// sublevel from the nearest centre (-- .05, - .25, mid .50, + .75, ++ .95).
-inline std::string danLabel(double value) {
-    if (value < 1.0) return "Below 1st Dan";
-    const int rank = static_cast<int>(std::floor(value));
-    if (rank > 20) return "Above Kappa (" + std::to_string(value).substr(0, 5) + ")";
-    static const char* ordinals[] = {"", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"};
-    static const char* greek[] = {"", "", "", "", "", "", "", "", "", "", "",
-        "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa"};
-    const std::string name = rank <= 10 ? ordinals[rank] : greek[rank];
-
-    const double frac = value - rank;
-    struct Sub { double centre; const char* word; };
-    static constexpr Sub subs[] = {
-        {0.05, "Low"}, {0.25, "Mid-low"}, {0.50, "Mid"}, {0.75, "Mid-high"}, {0.95, "High"}};
-    const Sub* best = &subs[0];
-    for (const auto& s : subs)
-        if (std::abs(frac - s.centre) < std::abs(frac - best->centre)) best = &s;
-    return name + " Dan " + best->word;
-}
+// Labels come from dan::danLabel in dan_analyzer_model.hpp (one labeler, see A17).
 
 } // namespace geodan::core::difficulty

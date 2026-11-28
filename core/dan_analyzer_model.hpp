@@ -47,7 +47,10 @@ struct MainSkillsetEvidence {
                (totalObservations == 0 || state != EvidenceState::Unknown);
     }
 };
-enum class DanSubdivision : std::uint8_t { LowMid, Mid, MidHigh };
+// Five sublevels per tier, each 0.20 wide: X.00-X.19 Low (--), X.20-X.39 Mid/Low (-),
+// X.40-X.59 Mid, X.60-X.79 Mid/High (+), X.80-X.99 High (++). A value exactly on a
+// boundary belongs to the upper sublevel, so 1.20 is Mid/Low and 3.60 is Mid/High.
+enum class DanSubdivision : std::uint8_t { Low, MidLow, Mid, MidHigh, High };
 
 struct RatingBand {
     bool valid = false;
@@ -59,21 +62,39 @@ struct RatingBand {
 inline RatingBand ratingBandForScore(double score) {
     if (!std::isfinite(score) || score < 1.0 || score > 50.0) return {};
 
-    // Compare integer hundredths so exact .35/.65 boundaries cannot be shifted
-    // by binary floating-point representation (for example, 1.65 - 1 < .65).
+    // Integer hundredths, so boundaries are exact (1.20 is never 1.1999...).
     const auto hundredths = static_cast<std::uint32_t>(std::llround(score * 100.0));
     if (hundredths < 100 || hundredths > 5000) return {};
-    if (hundredths >= 2001) return {true, true, 20, DanSubdivision::Mid};
+    if (hundredths >= 2001) return {true, true, 20, DanSubdivision::High};
 
-    // 20.00 is still Iota Mid/High; Kappa begins at 20.01.
+    // 20.00 is still Iota High; Kappa begins above 20.00.
     if (hundredths == 2000)
-        return {true, false, 19, DanSubdivision::MidHigh};
+        return {true, false, 19, DanSubdivision::High};
 
     const auto tier = static_cast<std::uint8_t>(hundredths / 100);
-    const auto tierHundredths = hundredths % 100;
-    const auto subdivision = tierHundredths < 35 ? DanSubdivision::LowMid
-        : tierHundredths < 65 ? DanSubdivision::Mid : DanSubdivision::MidHigh;
-    return {true, false, tier, subdivision};
+    const auto slot = (hundredths % 100) / 20;   // 0..4
+    const DanSubdivision subs[] = {DanSubdivision::Low, DanSubdivision::MidLow, DanSubdivision::Mid,
+                                   DanSubdivision::MidHigh, DanSubdivision::High};
+    return {true, false, tier, subs[slot]};
+}
+
+// The label shown to the user: "6th Dan Mid/High", "Alpha Dan Low", "Kappa", and the
+// bounds for scores outside the scale. The score is rounded to two decimals first.
+inline std::string danLabel(double score) {
+    if (!std::isfinite(score) || score < 1.0) return "Below 1st Dan";
+    if (score > 50.0) return "Above 50.00";
+    const auto band = ratingBandForScore(score);
+    if (!band.valid) return "Below 1st Dan";
+    if (band.kappa) return "Kappa";
+    static const char* ordinals[] = {"", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"};
+    static const char* greek[] = {"Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota"};
+    const std::string name = band.tierIndex <= 10 ? std::string(ordinals[band.tierIndex]) + " Dan"
+                                                  : std::string(greek[band.tierIndex - 11]) + " Dan";
+    const char* sub = band.subdivision == DanSubdivision::Low ? "Low"
+        : band.subdivision == DanSubdivision::MidLow ? "Mid/Low"
+        : band.subdivision == DanSubdivision::Mid ? "Mid"
+        : band.subdivision == DanSubdivision::MidHigh ? "Mid/High" : "High";
+    return name + " " + sub;
 }
 
 struct Measurement {

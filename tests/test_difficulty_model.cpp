@@ -31,14 +31,6 @@ int main() {
     far.closeApproaches = {0, 0, 1};
     assert(dm::sectionDifficulty(close) > dm::sectionDifficulty(far));
 
-    // Labels: rank from the integer part, sublevel from the nearest centre.
-    assert(dm::danLabel(6.50) == "6th Dan Mid");
-    assert(dm::danLabel(8.00) == "8th Dan Low");
-    assert(dm::danLabel(10.95) == "10th Dan High");
-    assert(dm::danLabel(11.00) == "Alpha Dan Low");
-    assert(dm::danLabel(17.75) == "Eta Dan Mid-high");
-    assert(dm::danLabel(0.5) == "Below 1st Dan");
-
     std::puts("Difficulty model tests passed");
     return 0;
 }
