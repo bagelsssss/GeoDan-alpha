@@ -25,8 +25,21 @@ The Analyzer validates evidence and assigns a score on the 0.00–50.00 scale on
 | Swag-route evidence | Modelled; confirmed easier-route bypass aggregation implemented |
 | Easier-route effect | Only confirmed easier completed alternatives are counted |
 | Harder-route effect | Harder alternatives do not increase difficulty |
+| Case file (I/I Analyzer to Analyzer) | Implemented: `core/case_file.hpp`, schema `schemas/case-file-v1.schema.json`, CLI `cli/case_file_cli.cpp` |
+| Case file to evidence mapping | Implemented: `core/case_to_evidence.hpp`. Frame windows and Nerves are not produced, so the judge reports `InsufficientEvidence` |
+| Interim scorer | Implemented: `core/case_scorer.hpp` through the provisional difficulty model; always provisional; CLI `cli/dan_cli.cpp` |
 | Final Dan formula | Not implemented |
 | Geode/game integration | Not implemented or tested |
+
+## Pipeline from recording to score
+
+1. The recorder writes a session folder (video, frames, hitboxes, inputs, states, touches, drops).
+2. The I/I Analyzer reads it: sections, close approaches, per-player inputs, motion check (substage 2), and a verdict on the evidence (substage 3: trusted, degraded or rejected).
+3. The case file (substage 4) holds all of that as one validated JSON file. A value that was not measured is null, never zero.
+4. `caseToEvidence` maps the case file into the evidence schema below. The judge validates it. Today it cannot pass: timing windows, Nerves and a route search are not produced.
+5. The interim scorer gives a provisional Dan score from the case file, with its reasons, until the judge can pass and enough verified anchors exist.
+
+Known gaps are in `docs/BUGLOG.md`: a hazard-free section has no clearance and the judge wants every active section validated (A15), two label schemes disagree (A17), and the one anchor does not reproduce on real Deadlocked sessions (A18).
 
 ## Parser-to-Analyzer contract
 

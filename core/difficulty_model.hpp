@@ -49,13 +49,17 @@ inline constexpr std::array<Anchor, 5> kAnchors = {{
     {"Eta + (Grief)", 17.75},
 }};
 
-// Raw section score: weighted close approaches plus a per-press term, so sections
-// with no close approaches still count for the activity they contain.
-inline double sectionDifficulty(const ii_analyzer::Section& s) {
+// Raw section score, before scaling: weighted close approaches plus a per-press term,
+// so sections with no close approaches still count for the activity they contain.
+inline double sectionRaw(const ii_analyzer::Section& s) {
     double raw = kPressWeight * static_cast<double>(s.presses);
     for (std::size_t t = 0; t < kThresholdWeights.size(); ++t)
         raw += kThresholdWeights[t] * static_cast<double>(s.closeApproaches[t]);
-    return kScale * raw;
+    return raw;
+}
+
+inline double sectionDifficulty(const ii_analyzer::Section& s) {
+    return kScale * sectionRaw(s);
 }
 
 inline double levelDifficulty(const std::vector<ii_analyzer::Section>& sections) {
