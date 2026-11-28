@@ -11,7 +11,7 @@
     "session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["level_name", "stop_reason", "fps", "width", "height", "dual_mode", "frames_total", "frames_analyzed", "end_screen_frames", "end_screen_inputs"],
+      "required": ["level_name", "stop_reason", "fps", "width", "height", "dual_mode", "frames_total", "frames_analyzed", "frames_unsupported", "end_screen_frames", "end_screen_inputs"],
       "properties": {
         "level_name": { "type": "string" },
         "stop_reason": { "type": "string" },
@@ -21,6 +21,7 @@
         "dual_mode": { "type": "boolean" },
         "frames_total": { "type": "integer", "minimum": 0 },
         "frames_analyzed": { "type": "integer", "minimum": 0 },
+        "frames_unsupported": { "type": "integer", "minimum": 0 },
         "end_screen_frames": { "type": "integer", "minimum": 0 },
         "end_screen_inputs": { "type": "integer", "minimum": 0 }
       }

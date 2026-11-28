@@ -144,6 +144,8 @@ int main() {
     assert(rejects(replaceOnce(text, "\"severity\": \"note\"", "\"severity\": \"degraded\""), "verdict_contradicts_findings"));
     assert(rejects(replaceOnce(text, "\"presses\": [1, 0],\n    \"releases\"", "\"presses\": [2, 0],\n    \"releases\""), "totals_do_not_match_sections"));
     assert(rejects(replaceOnce(text, "\"frames_analyzed\": 200", "\"frames_analyzed\": 250"), "analyzed_exceeds_total"));
+    assert(rejects(replaceOnce(text, "\"frames_unsupported\": 20", "\"frames_unsupported\": 999"), "unsupported_exceeds_total"));
+    assert(built.framesUnsupported == 20);
     assert(rejects(replaceOnce(text, "\"end_screen_frames\": 0", "\"end_screen_frames\": 3"), "end_screen_frames_do_not_add_up"));
     assert(rejects(replaceOnce(text, "\"fps\": 60", "\"fps\": 0"), "missing_session_size"));
     assert(rejects(replaceOnce(text, "\"dual_mode\": false", "\"dual_mode\": 0"), "bad_session_field"));

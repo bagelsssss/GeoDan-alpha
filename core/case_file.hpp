@@ -64,6 +64,7 @@ struct CaseFile {
     std::uint32_t fps = 0, width = 0, height = 0;
     bool dualMode = false;
     std::uint64_t framesTotal = 0, framesAnalyzed = 0, endScreenFrames = 0, endScreenInputs = 0;
+    std::uint64_t framesUnsupported = 0;               // frames with no usable hitbox geometry
     // Verdict on the evidence.
     std::string verdict = "rejected";                  // trusted, degraded or rejected
     std::vector<Finding> findings;
@@ -121,6 +122,7 @@ inline CaseFile buildCaseFile(const std::filesystem::path& session, const verdic
     out.framesAnalyzed = result->analyzedFrames;
     out.endScreenFrames = result->endScreenFrames;
     out.endScreenInputs = result->endScreenInputs;
+    out.framesUnsupported = result->unsupportedFrames;
     out.presses = result->playerPressCount;
     out.releases = result->playerReleaseCount;
     out.motionKnown = result->motionKnown;
@@ -200,6 +202,7 @@ inline std::string caseFileJson(const CaseFile& c) {
       << "    \"dual_mode\": " << (c.dualMode ? "true" : "false") << ",\n"
       << "    \"frames_total\": " << c.framesTotal << ",\n"
       << "    \"frames_analyzed\": " << c.framesAnalyzed << ",\n"
+      << "    \"frames_unsupported\": " << c.framesUnsupported << ",\n"
       << "    \"end_screen_frames\": " << c.endScreenFrames << ",\n"
       << "    \"end_screen_inputs\": " << c.endScreenInputs << "\n  },\n";
     o << "  \"verdict\": {\n    \"level\": \"" << c.verdict << "\",\n    \"findings\": [";
@@ -321,7 +324,7 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
     if (!getString(*session, "level_name", c.levelName) || !getString(*session, "stop_reason", c.stopReason) ||
         !getU32(*session, "fps", c.fps) || !getU32(*session, "width", c.width) || !getU32(*session, "height", c.height) ||
         !getBool(*session, "dual_mode", c.dualMode) || !getU64(*session, "frames_total", c.framesTotal) ||
-        !getU64(*session, "frames_analyzed", c.framesAnalyzed) || !getU64(*session, "end_screen_frames", c.endScreenFrames) ||
+        !getU64(*session, "frames_analyzed", c.framesAnalyzed) || !getU64(*session, "frames_unsupported", c.framesUnsupported) || !getU64(*session, "end_screen_frames", c.endScreenFrames) ||
         !getU64(*session, "end_screen_inputs", c.endScreenInputs))
         return fail("bad_session_field");
 
@@ -390,6 +393,7 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
 
     // Session-level consistency.
     if (c.framesAnalyzed > c.framesTotal) return fail("analyzed_exceeds_total");
+    if (c.framesUnsupported > c.framesTotal) return fail("unsupported_exceeds_total");
     if (c.endScreenFrames != c.framesTotal - c.framesAnalyzed) return fail("end_screen_frames_do_not_add_up");
     if (c.verdict == "rejected") {
         if (!c.sections.empty()) return fail("rejected_case_has_sections");
