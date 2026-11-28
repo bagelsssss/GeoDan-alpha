@@ -142,6 +142,49 @@ Each active gameplay section will eventually receive a signed raw difficulty con
 
 This is an aggregation contract, not the final section-scoring formula. The weights and transformations for clearance, timing-window burden, Nerves, input demand, consistency, and easier-route bypass are intentionally not invented yet. The Image Parser must supply measured features; the future section scorer must convert those features into contributions using a calibrated, documented formula.
 
+### Robtop anchor set (estimates)
+
+These are the user's estimated difficulty scores for the Robtop levels. Each one is an estimate (marked `~`), not a measured value. The pass rule and the label ranges are still open (see below).
+
+Boundary rule: a value exactly on a boundary belongs to the upper sublevel. So 1.20 is `1-`, 3.20 is `3-`, 1.60 is `1+`, 3.60 is `3+`.
+
+| Level (full name) | Estimate | Sublevel (boundary rule) | Notes |
+|---|---|---|---|
+| Back on Track | 1.10~ | 1-- | |
+| Stereo Madness | 1.20~ | 1- | Was labelled 1--; corrected by the boundary rule |
+| Polargeist | 1.30~ | 1- | |
+| Dry Out | 1.50~ | 1 | |
+| Base After Base | 1.60~ | 1+ | On the floor of 1+ |
+| Can't Let Go | 2.10~ | 2-- | |
+| Jumper | 2.30~ | 2- | |
+| Time Machine | 2.50~ | 2 | No 2+ or 2++ anchors: Cycles is the next jump |
+| Cycles | 3.20~ | 3- | Was on the 3--/3- boundary |
+| xStep | 3.50~ | 3 | |
+| Clutterfunk | 3.60~ | 3+ | On the floor of 3+ |
+| Blast Processing | 3.70~ | 3+ | |
+| Theory of Everything | 3.80~ | 3++ | Not the same level as Theory of Everything 2 |
+| Electroman Adventures | 4.10~ | 4-- | |
+| Hexagon Force | 4.30~ | 4- | |
+| Geometrical Dominator | 4.50~ | 4 | The 4.55~ value counts memory, which is not done yet; kept as a note |
+| Fingerdash | 4.70~ | 4+ | |
+| Dash | 4.75~ | 4+ | |
+| Electrodynamix | 4.90~ | 4++ | |
+| Clubstep | 5.50~ | 5 | |
+| Theory of Everything 2 | 5.90~ | 5++ | |
+| Deadlocked | 6.50~ | 6 | Estimate. The current pipeline gives 10.57 and 8.93 (A18) |
+
+No anchor exists at 1++, 2+, 2++ or 4-, and the 2nd and 3rd Dan gaps are real jumps in difficulty, not missing data.
+
+### Averaging repeated runs
+
+A level can be analyzed more than once. The result for that level is the mean of its runs, and the spread between runs is reported alongside it. The simulator will work the same way: each route is played five times until the estimate settles, and each additional route it detects counts as a replay that is repeated five times in turn. Until then, `dan_cli` reports the spread between runs of one level but does not average them.
+
+### Open items for the anchor set
+
+- Label ranges: the five sublevels (`--`, `-`, plain, `+`, `++`) follow the mania-tracker ranges. Those ranges are not in the repo yet, so the labels in `ratingBandForScore` are not changed.
+- Pass rule: the tolerance is not set. Candidates are ±0.15 around the estimate, or a fixed window such as 6.35 to 6.65.
+- Memory detection is parked. It will be added to the alternative-route prompt once the route search runs.
+
 ### Calibration anchors
 
 Calibration maps the raw level total to the analyzed 0.00–50.00 score. The implementation accepts measured raw/analyzed anchor pairs and uses monotonic piecewise-linear interpolation between them. It rejects duplicate/non-monotonic anchor relationships and does not extrapolate beyond the measured anchor range. At least two measured anchors are required to produce a calibrated score.
