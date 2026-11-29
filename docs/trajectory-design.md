@@ -2,7 +2,7 @@
 
 Status: **design approved by the user (2026-11-29). P0 is built on `workflow-claude/level-objects`: the portable `level_objects.csv` format, writer and reader are tested here; the mod-side dump is written but not compiled or run in game. P1 onward is not started.** Written 2026-11-29 after an interview with the user. It answers bug A27 (solids are not measured) and gives the I/I Analyzer and the Dan Analyzer the timing windows the judge currently lacks.
 
-Repo rule: the trajectory is built from the Geode bindings and our own measurements. The old trajectory implementation is not consulted, copied or ported. `docs/trajectory-eclipse-reference.md` is architecture research only.
+Repo rule (changed 2026-11-30 by the user): our own physics model (`core/trajectory_model.hpp`) stays our own code. For the **live preview** only, Eclipse Menu's trajectory code (EPL-2.0) may be adapted. It lives in its own marked files (`tools/src/eclipse_*`) with the EPL header kept, and is listed in `THIRD_PARTY_NOTICES.md`. The portable model and the scorer never include it. See `docs/trajectory-eclipse-reference.md`.
 
 ## Decisions from the interview
 
@@ -29,7 +29,7 @@ One model, used three ways, so live and offline cannot disagree:
 
 - `core/trajectory_model.hpp` (portable): state (position, velocity, mode, gravity, size), a fixed-step update, and collision against supplied geometry. No Geode includes, so it builds and tests here.
 - Offline simulator: loads a session's inputs and the level geometry, replays the run, runs shifted-press replays, and writes `trajectory.csv`.
-- Live wrapper in the tools mod: feeds the model from the running game for a short horizon and draws it in the preview. It uses no hidden `PlayerObject`s, so it has none of Eclipse's shared-state risk.
+- Live wrapper in the tools mod: feeds the model from the running game for a short horizon and draws it in the preview. The preview may use Eclipse-derived hidden `PlayerObject`s (see the repo rule above); the portable model does not, and the hidden players double as a cross-check of the model (P7).
 
 Geometry the model cannot represent is marked unsupported for that stretch. It is never treated as empty space.
 
