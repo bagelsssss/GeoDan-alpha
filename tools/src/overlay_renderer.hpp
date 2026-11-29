@@ -24,6 +24,7 @@ const ccColor4F kModifier = ccc4f(0.18f, 0.88f, 0.44f, 1.f);
 const ccColor4F kUnclassified = ccc4f(1.00f, 0.20f, 0.90f, 1.f);
 const ccColor4F kNoFill = ccc4f(0.f, 0.f, 0.f, 0.f);
 const float kTrailGrey = 0.33f;     // neutral grey, never red or blue
+const float kInnerGrey = 0.78f;     // lighter neutral grey: the inner collision box (A28)
 const float kTrailOpacity = 0.6f;
 const float kLineWidth = 0.65f;
 const float kHazardLineWidth = 1.0f;
@@ -125,7 +126,8 @@ inline void drawOutline(CCDrawNode* node, const std::vector<hb::Pt>& pts, hb::Ca
     }
 }
 
-// Draws one player's trail: older samples fainter, neutral grey only.
+// Draws one player's trail: older samples fainter, neutral grey only. The outer box is dark
+// grey; the inner collision box (the one that kills on solids) is a lighter grey.
 inline void drawTrail(CCDrawNode* node, const tr::Trail& trail) {
     if (trail.empty()) return;
     constexpr std::size_t kMaxDrawn = 240;
@@ -149,8 +151,8 @@ inline void drawTrail(CCDrawNode* node, const tr::Trail& trail) {
             const auto& c = *sample.collisionBlock;
             CCPoint inner[4] = {ccp(c.left, c.bottom), ccp(c.right, c.bottom),
                                 ccp(c.right, c.top), ccp(c.left, c.top)};
-            node->drawPolygon(inner, 4, kNoFill, 0.7f,
-                              premultiplied(kTrailGrey, alpha * 0.85f));
+            node->drawPolygon(inner, 4, kNoFill, 0.9f,
+                              premultiplied(kInnerGrey, alpha));
         }
     };
 
