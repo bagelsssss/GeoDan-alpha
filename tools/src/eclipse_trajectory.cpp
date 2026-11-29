@@ -15,6 +15,7 @@
 #include <Geode/modify/HardStreak.hpp>
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -36,6 +37,11 @@ struct State {
     bool player1Pressed = false;
     bool player2Pressed = false;
     float frameDt = 0.f;
+    CCLabelBMFont* status = nullptr;
+    std::string statusText;
+    int steps = 0, ticks = 0;
+    bool dead = false;
+    CCPoint start{}, end{};
 };
 
 State g;
@@ -93,7 +99,7 @@ void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2) {
         resetCollisionLog(player);
 
         pl->checkCollisions(player, g.frameDt, false);
-        if (g.simulationDead) break;
+        if (g.simulationDead) { g.dead = true; break; }
 
         const bool pressed = isPlayer2 ? g.player2Pressed : g.player1Pressed;
         if (!actionDone && !pressed) {
@@ -105,6 +111,9 @@ void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2) {
         player->updateRotation(g.frameDt);
 
         g.draw->drawSegment(before, player->getPosition(), kLineWidth, colour);
+        if (i == 0) g.start = before;
+        g.end = player->getPosition();
+        ++g.steps;
     }
     drawForPlayer(player, colour);
 }
@@ -137,19 +146,23 @@ void hideDraw() {
     if (g.draw) g.draw->setVisible(false);
 }
 
-// The preview is a diagnostic. It stays off while the level recorder is on, so a
-// recording is never touched by the hidden players.
-bool wanted() {
-    auto* mod = Mod::get();
-    return mod->getSettingValue<bool>("trajectory-preview")
-        && !mod->getSettingValue<bool>("level-recorder");
+void setStatus(const std::string& text) {
+    g.statusText = text;
+    if (!g.status) return;
+    g.status->setVisible(true);
+    g.status->setString(text.c_str());
 }
 
 void simulate() {
     auto* pl = PlayLayer::get();
-    if (!pl || pl != g.owner || !g.player1 || !g.player2 || !g.draw) return;
-    if (!pl->m_player1 || pl->m_player1->m_isDead) { hideDraw(); return; }
+    if (!pl) return;
+    if (pl != g.owner) { setStatus("TRAJ: layer mismatch (init did not run for this level)"); return; }
+    if (!g.player1 || !g.player2) { setStatus("TRAJ: hidden players were not created"); return; }
+    if (!g.draw) { setStatus("TRAJ: no draw node"); return; }
+    if (!pl->m_player1 || pl->m_player1->m_isDead) { hideDraw(); setStatus("TRAJ: player dead, paused"); return; }
 
+    g.steps = 0;
+    g.dead = false;
     g.simulating = true;
     g.draw->setVisible(true);
     g.draw->clear();
@@ -161,6 +174,10 @@ void simulate() {
         buttonForPlayer(g.player2, pl->m_player2, false);
     }
     g.simulating = false;
+    ++g.ticks;
+    setStatus(fmt::format("TRAJ ok: dt {:.5f} steps {} dead {} start ({:.0f},{:.0f}) end ({:.0f},{:.0f}) real ({:.0f},{:.0f})",
+        g.frameDt, g.steps, g.dead ? 1 : 0, g.start.x, g.start.y, g.end.x, g.end.y,
+        pl->m_player1->getPositionX(), pl->m_player1->getPositionY()));
 }
 
 }  // namespace
@@ -174,8 +191,18 @@ void markSimulationDead() { g.simulationDead = true; }
 void setFrameDelta(float dt) { g.frameDt = dt; }
 
 void tick() {
-    if (wanted()) simulate();
-    else hideDraw();
+    auto* mod = Mod::get();
+    if (!mod->getSettingValue<bool>("trajectory-preview")) {
+        hideDraw();
+        if (g.status) g.status->setVisible(false);
+        return;
+    }
+    if (mod->getSettingValue<bool>("level-recorder")) {
+        hideDraw();
+        setStatus("TRAJ: off while the level recorder is on");
+        return;
+    }
+    simulate();
 }
 
 void onButton(bool down, int button, bool isPlayer1) {
@@ -194,6 +221,18 @@ void initFor(PlayLayer* layer) {
         g.draw->setVisible(false);
         layer->m_objectLayer->addChild(g.draw, 10001);
     }
+    g.status = CCLabelBMFont::create("TRAJ", "chatFont.fnt");
+    if (g.status) {
+        g.status->setScale(0.35f);
+        g.status->setAnchorPoint(ccp(0.f, 0.f));
+        g.status->setColor(ccc3(120, 255, 160));
+        g.status->setPosition(ccp(4.f, 4.f));
+        g.status->setVisible(false);
+        layer->addChild(g.status, 100002);
+    }
+    log::info("trajectory: init owner={} p1={} p2={} draw={} label={}",
+        static_cast<void*>(layer), static_cast<void*>(g.player1), static_cast<void*>(g.player2),
+        static_cast<void*>(g.draw), static_cast<void*>(g.status));
 }
 
 void quit() {
