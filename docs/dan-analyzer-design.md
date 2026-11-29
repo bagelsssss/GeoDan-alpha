@@ -37,7 +37,7 @@ The Analyzer validates evidence and assigns a score on the 0.00–50.00 scale on
 2. The I/I Analyzer reads it: sections, close approaches, per-player inputs, motion check (substage 2), and a verdict on the evidence (substage 3: trusted, degraded or rejected).
 3. The case file (substage 4) holds all of that as one validated JSON file. A value that was not measured is null, never zero.
 4. `caseToEvidence` maps the case file into the evidence schema below. The judge validates it. Today it cannot pass: timing windows, Nerves and a route search are not produced.
-5. The interim scorer gives a provisional Dan score from the case file, with its reasons, until the judge can pass and enough verified anchors exist.
+5. The scorer (`core/dan_scorer.hpp`) turns the case file into a skill and maps it to Dan through anchor levels, with its reasons, until the judge can pass (`docs/skill-scorer-design.md`; presses are not an input).
 
 Known gaps are in `docs/BUGLOG.md`: a hazard-free section has no clearance and the judge wants every active section validated (A15), and the one anchor does not reproduce on real Deadlocked sessions (A18).
 
