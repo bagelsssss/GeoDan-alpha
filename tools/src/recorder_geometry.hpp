@@ -165,7 +165,8 @@ inline rec::FrameGeometry snapshotGeometry(
 // the two agree. The index is the object-array position plus one: the id hitboxes.csv gives a
 // hazard. Coordinates are the object layer's, in level units. An object whose shape cannot be
 // taken is kept with a reason and no polygon, so the simulator knows it is there and does not
-// treat the space as empty. Not compiled or run in the agent sandbox.
+// treat the space as empty. Adds the editor object id, a hazardous slope's lethal edge and the
+// object's outer and inner rects. Not compiled or run in the agent sandbox.
 inline std::vector<lvl::LevelObject> snapshotLevelObjects(PlayLayer* layer) {
     std::vector<lvl::LevelObject> objects;
     if (!layer || !layer->m_objects) return objects;
@@ -183,6 +184,7 @@ inline std::vector<lvl::LevelObject> snapshotLevelObjects(PlayLayer* layer) {
 
         lvl::LevelObject entry;
         entry.index = static_cast<std::uint64_t>(i) + 1;
+        entry.objectId = object->m_objectID;
         entry.type = type;
         switch (classification.category) {
             case hb::Category::Hazard: entry.category = lvl::ObjectCategory::Hazard; break;
@@ -200,9 +202,20 @@ inline std::vector<lvl::LevelObject> snapshotLevelObjects(PlayLayer* layer) {
         } else {
             for (const auto& vertex : polygon)
                 entry.vertices.push_back({static_cast<double>(vertex.x), static_cast<double>(vertex.y)});
-            if (hazardEdge) entry.status = "hazard_edge";            // lethal edge, not a filled shape
-            else if (polygon.size() < 3) entry.status = "polygon_too_small";
+            if (hazardEdge)  // a hazardous slope: the polygon is the slope, only this edge kills
+                entry.edge = lvl::Edge{{static_cast<double>(edgeA.x), static_cast<double>(edgeA.y)},
+                                       {static_cast<double>(edgeB.x), static_cast<double>(edgeB.y)}};
+            if (polygon.size() < 3) entry.status = "polygon_too_small";
         }
+
+        // The game's own rects for the object: the full one, and the one taken with the scale the
+        // player's inner box uses. Which of them the game tests an object against is A29; the
+        // simulator can be fitted with either.
+        const auto toBox = [](const cocos2d::CCRect& r) {
+            return lvl::Box{r.getMinX(), r.getMinY(), r.getMaxX(), r.getMaxY()};
+        };
+        entry.outerBox = toBox(object->getObjectRect());
+        entry.innerBox = toBox(object->getObjectRect(0.3f, 0.3f));
         objects.push_back(std::move(entry));
     }
     return objects;

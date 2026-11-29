@@ -72,7 +72,7 @@ The model is fitted and checked against recorded sessions: per-frame position er
 
 ## Answers (2026-11-29)
 
-1. Geometry: one-time `level_objects.csv` dump at recording start. Yes.
+1. Geometry: one-time `level_objects.csv` dump at recording start. Yes. Revised the same day to carry the editor object id, a slope's lethal edge and both the outer and inner object boxes, because A29 leaves open which box the game tests.
 2. Shifted presses: re-sync later presses.
 3. First fit sessions: a new cube-only test level, to be recorded by the user.
 4. Case file schema: wait for the data before moving to v3.
