@@ -58,6 +58,11 @@ struct Section {
     std::array<std::uint32_t, 2> playerPresses{}, playerReleases{};
     image_parser::ClearanceStatistics clearance;
     std::array<std::uint32_t, kCloseThresholdsPx.size()> closeApproaches{};
+    // Frames with a player on screen, and how many of them had no hazard at all (A15).
+    std::uint32_t playerFrames = 0, hazardFreeFrames = 0;
+    // A stretch with the player on screen and no hazard in any of those frames has no
+    // clearance because there was nothing to clear. That is measured, not missing.
+    bool noHazards() const { return playerFrames > 0 && hazardFreeFrames == playerFrames; }
 };
 
 struct Result {
@@ -316,6 +321,7 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
     result.analyzedFrames = active;
     result.endScreenFrames = frames->size() - active;
     std::vector<std::optional<double>> frameClearance(frames->size());
+    std::vector<bool> framePlayerOnly(frames->size(), false);   // player present, no hazard (A15)
     std::vector<double> allClearances;
     // A21: the spike under the player at spawn is not a hazard to the run; ignore it throughout.
     result.ignoredSpawnHazardIds = spawnOverlapHazardIds(byIndex, active);
@@ -333,7 +339,8 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
             if (e.kind == image_parser::EntityKind::Hazard && !ignoredSpawnHazard(e.id))
                 hazards.push_back(&e.bounds);
         }
-        if (players.empty() || hazards.empty()) continue;
+        if (players.empty()) continue;
+        if (hazards.empty()) { framePlayerOnly[i] = true; continue; }
         double closest = std::numeric_limits<double>::infinity();
         for (const auto* p : players)
             for (const auto* h : hazards)
@@ -375,6 +382,8 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         if (i % sectionFrames == 0) section.firstFrame = i;
         section.lastFrame = i;
         if (frameClearance[i]) sectionClearances[i / sectionFrames].push_back(*frameClearance[i]);
+        if (frameClearance[i] || framePlayerOnly[i]) ++section.playerFrames;
+        if (framePlayerOnly[i]) ++section.hazardFreeFrames;
     }
 
     for (const auto& e : *events) {

@@ -95,6 +95,7 @@
           "presses": { "$ref": "#/$defs/pair" },
           "releases": { "$ref": "#/$defs/pair" },
           "close_approaches": { "$ref": "#/$defs/triple" },
+          "no_hazards": { "type": "boolean", "description": "Player on screen and no hazard on screen for the whole section: nothing to clear. Optional; absent means false." },
           "clearance": {
             "type": "object",
             "additionalProperties": false,

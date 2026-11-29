@@ -43,6 +43,7 @@ struct CaseSection {
     std::array<std::uint32_t, 2> presses{}, releases{};
     std::array<std::uint32_t, ii_analyzer::kCloseThresholdsPx.size()> closeApproaches{};
     MetricValue mean, median, minimum, percentile10;   // clearance in reference pixels
+    bool noHazards = false;   // player on screen, no hazard on screen: no clearance to measure (A15)
 };
 
 struct MotionPlayer {
@@ -140,6 +141,7 @@ inline CaseFile buildCaseFile(const std::filesystem::path& session, const verdic
         c.presses = s.playerPresses;
         c.releases = s.playerReleases;
         c.closeApproaches = s.closeApproaches;
+        c.noHazards = s.noHazards();
         c.mean = toMetric(s.clearance.meanPx);
         c.median = toMetric(s.clearance.medianPx);
         c.minimum = toMetric(s.clearance.minimumPx);
@@ -230,6 +232,7 @@ inline std::string caseFileJson(const CaseFile& c) {
         o << (i ? ",\n    " : "\n    ") << "{\"index\": " << s.index << ", \"first_frame\": " << s.firstFrame
           << ", \"last_frame\": " << s.lastFrame << ", \"presses\": " << arrayJson(s.presses)
           << ", \"releases\": " << arrayJson(s.releases) << ", \"close_approaches\": " << arrayJson(s.closeApproaches)
+          << ", \"no_hazards\": " << (s.noHazards ? "true" : "false")
           << ", \"clearance\": {\"mean\": " << metricJson(s.mean) << ", \"median\": " << metricJson(s.median)
           << ", \"minimum\": " << metricJson(s.minimum) << ", \"percentile10\": " << metricJson(s.percentile10) << "}}";
     }
@@ -380,6 +383,16 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
             !getMetric(*clearance, "median", s.median) || !getMetric(*clearance, "minimum", s.minimum) ||
             !getMetric(*clearance, "percentile10", s.percentile10))
             return fail("bad_section");
+        // no_hazards is optional so case files written before A15 still read (false).
+        if (const auto* nh = item.find("no_hazards")) {
+            if (!nh->isBool()) return fail("bad_section");
+            s.noHazards = nh->boolean;
+        }
+        if (s.noHazards) {
+            const MetricValue* all[] = {&s.mean, &s.median, &s.minimum, &s.percentile10};
+            for (const auto* m : all) if (m->status == "measured") return fail("no_hazards_with_clearance");
+            for (const auto n : s.closeApproaches) if (n != 0) return fail("no_hazards_with_close_approaches");
+        }
         if (s.lastFrame < s.firstFrame) return fail("section_range_reversed");
         if (!c.sections.empty() && s.firstFrame <= c.sections.back().lastFrame) return fail("sections_out_of_order");
         if (s.lastFrame >= c.framesAnalyzed) return fail("section_beyond_analyzed_frames");

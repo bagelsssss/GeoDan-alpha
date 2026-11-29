@@ -23,6 +23,7 @@ CaseFile baseCase(const std::string& verdict = "trusted") {
     a.mean = measured(80.0, 100); a.median = measured(70.0, 100); a.minimum = measured(5.0, 100); a.percentile10 = measured(20.0, 100);
     CaseSection b;
     b.index = 1; b.firstFrame = 300; b.lastFrame = 339;   // no hazards on screen: nothing measured
+    b.noHazards = true;
     c.sections = {a, b};
     return c;
 }
@@ -41,7 +42,8 @@ int main() {
         assert(level.segments[2].firstSampleIndex == 340 && level.segments[2].lastSampleIndex == 399);
         assert(level.segments[0].clearance.meanPx.validatedFrom(dan::EvidenceSource::ImageParser));
         // The hazard-free section has nothing measured, so its clearance is absent, not zero.
-        assert(!level.segments[1].clearance.meanPx.present);
+        assert(!level.segments[1].clearance.meanPx.present && level.segments[1].noHazards);
+        assert(!level.segments[0].noHazards);
         // Frame windows and Nerves are not produced by the I/I Analyzer.
         assert(!level.segments[0].frameWindows.windows60.present && !level.segments[0].nerves.present);
         // The summary is rebuilt from the sections: weighted mean over samples, smallest minimum.
@@ -50,7 +52,7 @@ int main() {
         assert(!level.parser.clearance.medianPx.present);
         const auto judged = dan::judge(level);
         assert(judged.status == dan::JudgeStatus::InsufficientEvidence);
-        assert(judged.activeSegmentCount == 2 && judged.validatedClearanceSegmentCount == 1);
+        assert(judged.activeSegmentCount == 2 && judged.validatedClearanceSegmentCount == 2);
         assert(judged.validatedTimingSegmentCount == 0 && judged.validatedNervesSegmentCount == 0);
         assert(judged.consistency == dan::ConsistencyStatus::Incomplete);
     }

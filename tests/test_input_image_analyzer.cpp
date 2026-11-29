@@ -343,6 +343,36 @@ int main() {
     assert(wobble && error.empty());
     for (const auto count : wobble->sections[0].closeApproaches) assert(count == 2);
 
+    // A15: a section where the player is on screen and no hazard is, has no clearance but is
+    // hazard-free, not missing. A section with hazards is not.
+    {
+        writeSession(root / "gap", true, false);
+        // writeSession fixes 200 frames; rewrite the geometry: frames 100-199 have a player and
+        // no hazard at all.
+        std::ofstream g(root / "gap" / "hitboxes.csv");
+        g << "sequence,phase,geometry_status,entity_type,entity_id,left,top,right,bottom\n";
+        for (int i = 0; i < 200; ++i) {
+            const bool hasPlayer = i >= 100;
+            g << i << ",active_gameplay," << (hasPlayer ? "valid" : "unsupported") << ",frame,,,,,\n";
+            if (hasPlayer) g << i << ",active_gameplay,valid,player,1,0,0,10,10\n";
+        }
+    }
+    auto gap = ii_analyzer::analyzeSession(root / "gap", error);
+    assert(gap && error.empty());
+    assert(gap->sections[0].playerFrames == 100 && gap->sections[0].hazardFreeFrames == 100);
+    assert(gap->sections[0].noHazards());
+    assert(gap->sections[0].clearance.meanPx.status == image_parser::EvidenceStatus::Missing);
+    assert(!good->sections[0].noHazards());   // the ordinary session has hazards
+    // No player on screen at all is not "no hazards".
+    {
+        writeSession(root / "noplayer", true, false);
+        std::ofstream g(root / "noplayer" / "hitboxes.csv");
+        g << "sequence,phase,geometry_status,entity_type,entity_id,left,top,right,bottom\n";
+        for (int i = 0; i < 200; ++i) g << i << ",active_gameplay,valid,frame,,,,,\n";
+    }
+    auto noplayer = ii_analyzer::analyzeSession(root / "noplayer", error);
+    if (noplayer) assert(!noplayer->sections[0].noHazards());
+
     fs::remove_all(root, ec);
     std::puts("I/I Analyzer v2 tests passed");
     return 0;

@@ -102,6 +102,32 @@ int main() {
         assert(parsed && parsed->levelName == c.levelName && parsed->findings.back().detail == c.findings.back().detail);
     }
 
+    // A15: a hazard-free section round-trips, an old file without the field reads as false,
+    // and a hazard-free section may not carry a measured clearance or close approaches.
+    {
+        CaseFile c = built;
+        c.sections[0].mean = c.sections[0].median = c.sections[0].minimum = c.sections[0].percentile10 = {};
+        c.sections[0].closeApproaches = {};
+        c.closeApproaches = {};
+        for (std::size_t i = 1; i < c.sections.size(); ++i)
+            for (std::size_t t = 0; t < c.closeApproaches.size(); ++t) c.closeApproaches[t] += c.sections[i].closeApproaches[t];
+        c.sections[0].noHazards = true;
+        const auto t = caseFileJson(c);
+        assert(t.find("\"no_hazards\": true") != std::string::npos);
+        const auto parsed = parseCaseFile(t, error);
+        assert(parsed && error.empty() && parsed->sections[0].noHazards);
+        // A file written before A15 has no such field and reads as false.
+        std::string old = text;
+        const std::string field = ", \"no_hazards\": false";
+        std::size_t removed = 0;
+        for (std::size_t at; (at = old.find(field)) != std::string::npos; ++removed) old.erase(at, field.size());
+        assert(removed == built.sections.size() && old.find("no_hazards") == std::string::npos);
+        const auto legacy = parseCaseFile(old, error);
+        assert(legacy && !legacy->sections[0].noHazards);
+        c.sections[0].mean = {5.0, 10, "measured"};
+        assert(!parseCaseFile(caseFileJson(c), error) && error == "no_hazards_with_clearance");
+    }
+
     // A metric that is not measured is null, and a measured value survives exactly.
     {
         CaseFile c = built;
