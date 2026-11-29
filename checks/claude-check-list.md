@@ -219,3 +219,10 @@
 - Not run: any real session. The sandbox has none, so which hazard is picked on `kb`, `mouse`, `e` and `f`, and the new scores, are unchecked. Run `dan_cli` on them and compare with A18 (keyboard 10.57, mouse 8.93).
 - Risk: a level whose recording starts mid-run could have a real hazard touching the player on the first valid frame; none is known.
 - Not promoted. `workflow-claude/master` not changed.
+
+### 2026-11-29 — buglog batch 4 (stacked branches, not promoted)
+- User decisions: A15 uses a `NoHazards` state; A18 averages the runs of one level and fits the scale to the mean.
+- Branches, each on top of the previous one, from `workflow-claude/master` at `36e9080`: `workflow-claude/episode-merge` (A20), `workflow-claude/manifest-escapes` (A13), `workflow-claude/no-hazards` (A15), `workflow-claude/scale-refit` (A18 tooling). A8 needed no code (already covered by A7, A10, A12).
+- Tests: all portable tests built and run on Ubuntu 24.04, g++ 13.3 (`-std=c++20 -Wall -Wextra -Werror -I. -Icore -Itools/src`). New tests for A20, A13, A15 and A18 each fail on the old code except A15's model/mapping tests, which test new fields.
+- Not verified: Geode build, in-game, and the real keyboard/mouse Deadlocked sessions (not in the repo). The scale is unchanged.
+- Next: on the PC, run `dan_cli --fit 6.5 <kb session> <mouse session>` on the tip of `scale-refit`, then set the constants from its output. Not promoted to `~/main-workflow`.
