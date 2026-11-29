@@ -59,6 +59,19 @@ inline std::optional<double> fitScale(double rawTotal, double target) {
     return target / rawTotal;
 }
 
+// The scale that puts the mean of several runs' raw totals on a target score (A18). Runs of
+// one level differ with how closely each player threads the line, a swag route or memory, so
+// the anchor takes the middle of them. Nothing when there are no runs or the mean is zero.
+inline std::optional<double> fitScaleToMeanOfRuns(const std::vector<double>& rawTotals, double target) {
+    if (rawTotals.empty()) return std::nullopt;
+    double sum = 0.0;
+    for (const double raw : rawTotals) {
+        if (!std::isfinite(raw) || raw < 0.0) return std::nullopt;
+        sum += raw;
+    }
+    return fitScale(sum / static_cast<double>(rawTotals.size()), target);
+}
+
 inline Score scoreCase(const casefile::CaseFile& c, double scale = difficulty::kScale) {
     Score out;
     out.scale = scale;
