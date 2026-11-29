@@ -13,6 +13,7 @@
 
 using namespace geode::prelude;
 
+#include "core/level_objects.hpp"
 #include "core/recorder_drops.hpp"
 #include "core/recorder_geometry.hpp"
 #include "core/recorder_input_log.hpp"
@@ -25,6 +26,7 @@ using namespace geode::prelude;
 #include "portrait_capture_target.hpp"
 #include "recorder_geometry.hpp"
 namespace rec = geodan::core::recorder;
+namespace lvl = geodan::core::level;
 namespace capture = geodan::tools::capture;
 
 namespace geodan::tools::recorder_live {
@@ -146,6 +148,28 @@ bool LiveRecorder::start(PlayLayer* layer) {
                    session->directory.string(), session->worker.error());
         m_gate.startFailed();
         return false; // session destructor joins the worker thread
+    }
+
+    // The level's static geometry, written once. The trajectory simulator needs the solids that
+    // hitboxes.csv leaves out. A failure here does not stop the recording; the session just has
+    // no level_objects.csv, and the log says why.
+    if (layer) {
+        const auto objects = capture::snapshotLevelObjects(layer);
+        std::string error;
+        if (const auto csv = lvl::levelObjectsCsv(objects, error)) {
+            std::ofstream out(session->directory / "level_objects.csv", std::ios::binary | std::ios::trunc);
+            out << *csv;
+            out.close();
+            if (out.fail()) {
+                log::error("GeoDan recorder: could not write level_objects.csv in {}", session->directory.string());
+            } else {
+                const auto summary = lvl::summarize(objects);
+                log::info("GeoDan recorder: level_objects.csv has {} objects ({} solid, {} hazard, {} unsupported)",
+                          summary.total, summary.solids, summary.hazards, summary.unsupported);
+            }
+        } else {
+            log::error("GeoDan recorder: level_objects.csv not written: {}", error);
+        }
     }
 
     session->startSteadyNs = steadyNowNs();
