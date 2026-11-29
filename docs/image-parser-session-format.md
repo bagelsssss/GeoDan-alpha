@@ -95,3 +95,16 @@ Consistency checks for v2, replacing checks 5 and 6 above:
 - Gaps in CSV `sequence` are preserved as metadata only. The encoded video contains no synthesized frames for them.
 
 Android does not use this format yet. It needs an in-process encoder, and that work is separate from this change.
+
+## `states.csv`
+
+One row per captured frame, written by `core/recorder_state_log.hpp`. It is not read by the Image Parser, which uses it only to detect dual mode.
+
+| Column | Meaning |
+|---|---|
+| `sequence` | Frame number, same as `frames.csv` |
+| `mode` | Player 1 gamemode: `cube`, `ship`, `ball`, `ufo`, `wave`, `robot`, `spider` or `swing` |
+| `upside_down` | `1` when player 1's gravity is flipped, otherwise `0` |
+| `gravity` | `PlayerObject::m_gravity` for player 1 |
+| `world_x`, `world_y` | Player 1 world position |
+| `mode_p2`, `world_x_p2`, `world_y_p2` | The same for player 2. Empty in a solo run. |

@@ -1,28 +1,10 @@
 # BUILDME — build and test GeoDan candidates
 
-Status: draft from Claude's findings. Codex's independent findings are **not yet combined** into this file. Replace this line when they are.
+Status: **superseded for building by `BUILD.md`.** This file keeps the verified toolchain versions below. Its older branch table and candidate-worktree commands (blocks B, C and D) described retired branches and were removed on 2026-11-29. Codex's independent findings were never combined into this file.
 
-Roadmap: tools and the level recorder are done; next is the Input/Image Analyzer (I/I Analyzer), then the dan analyzer, then the simulator submod. The branch names below predate that rename.
+Roadmap: tools and the level recorder are done; the Input/Image Analyzer (I/I Analyzer) and the dan analyzer are in progress; the simulator submod is not started. The working line is `workflow-claude/master`, which merges into `alpha-branch` and then `main`.
 
-Nothing in this file has been run in the game. Portable tests were run on Ubuntu 24.04 (g++ 13.3). Your machine uses g++ 16.2.1, so re-run the tests there first.
-
-## 1. Verified project state
-
-Heads checked on this date with `git ls-remote --heads origin`:
-
-| Branch | Head | What it contains | Status |
-|---|---|---|---|
-| `main` | `96bdf6a` | Baseline: hitbox model, tool registry, Tools popup | Reference |
-| `workflow-claude/recorder-live-from-codex` | `860be16` | Recorder library + live capture wired into the overlay | Build candidate: recorder |
-| `workflow-claude/trajectory-from-codex` | `6a8741b` | Trajectory model + Geode trajectory, `;` fix, fixed 1/240 step | Build candidate: trajectory |
-| `workflow-codex/trajectory-rebuild` | `bd4498f` | Codex's trajectory | **Does not compile** (`trajectory.cpp:435` missing `;`); frame-time step. Do not build. |
-| `workflow-codex/level-recorder` | `a1563a3` | Recorder library, no live capture | Portable tests only |
-| `workflow-claude/level-recorder-from-codex` | `47f3cb5` | Recorder library | Portable tests only; superseded by the recorder-live branch |
-| `workflow-codex/image-parser` | `44b8fdb` | Image parser | Portable tests only |
-| `workflow-claude/image-parser-from-codex` | `04bf467` | Image parser, test fix | Portable tests only |
-| `workflow-codex/dan-analyzer` | `2085263` | Analyzer model | **Test fails** at `tests/test_dan_analyzer_model.cpp:229`. Not wired into the mod. |
-
-Build separately: the recorder branch and the trajectory branch both change `tools/src/overlay.cpp`. They are not compatible in one build.
+For the current build and test commands, use `BUILD.md`.
 
 ## 2. Prerequisites (verified on Arch)
 
@@ -56,61 +38,7 @@ echo "GEODE_SDK=${GEODE_SDK:-<not set>}"
 geode sdk version
 ```
 
-### B. Candidate worktrees — ready, not yet run
-
-```bash
-set -euo pipefail
-cd ~/GeoDan
-git fetch origin
-BASE="$HOME/geodan-candidates"
-mkdir -p "$BASE"
-for b in main workflow-codex/level-recorder workflow-claude/recorder-live-from-codex \
-         workflow-codex/image-parser workflow-claude/trajectory-from-codex workflow-codex/dan-analyzer; do
-  n=$(echo "$b" | tr / _)
-  [ -d "$BASE/$n" ] || git worktree add --detach "$BASE/$n" "origin/$b"
-done
-ls "$BASE"
-```
-
-### C. Portable tests — verified on Ubuntu, not yet on Arch
-
-```bash
-set -euo pipefail
-BASE="$HOME/geodan-candidates"
-run_suite() {
-  local d="$BASE/$1" rc=0
-  for t in "$d"/tests/test_*.cpp; do
-    local name; name=$(basename "$t" .cpp)
-    echo "== [$1] $name"
-    if g++ -std=c++20 -Wall -Wextra -Werror -I"$d/core" -I"$d" "$t" -o "$d/bin_$name"; then
-      "$d/bin_$name" && echo "   PASS" || { echo "   RUN FAIL"; rc=1; }
-    else echo "   COMPILE FAIL"; rc=1; fi
-  done
-  return $rc
-}
-for s in main workflow-codex_level-recorder workflow-claude_recorder-live-from-codex \
-         workflow-codex_image-parser workflow-claude_trajectory-from-codex workflow-codex_dan-analyzer; do
-  run_suite "$s" || echo "SUITE $s HAS FAILURES"
-done
-```
-
-Expected: `PASS` for every test, except `workflow-codex_dan-analyzer`, which fails at `test_dan_analyzer_model.cpp:229`.
-
-### D. Geode build — not yet run
-
-```bash
-set -euo pipefail
-cd "$HOME/geodan-candidates/workflow-claude_recorder-live-from-codex/tools"
-export GEODE_SDK="/home/bagel/.local/share/Geode/sdk"
-test -f "$GEODE_SDK/CMakeLists.txt" || { echo "GEODE_SDK is wrong"; exit 1; }
-geode build --platform windows --config RelWithDebInfo --ninja
-```
-
-The `--platform windows` flag, `--ninja`, and `--config` are confirmed in `geode build --help`. Whether the Linux-to-Windows build succeeds needs the cross-compilation tools from `geode sdk install-linux` first. Build the trajectory candidate the same way, from its own worktree.
-
-Do not copy the built mod into the game's Mods folder until the build succeeds.
-
-### E. In-game test — not yet run
+### E. In-game test (see `BUILD.md` section 6 for the current recorder steps)
 
 - Settings: `hitboxes`, `hitbox-trail`, `unclassified`, `trajectory` (trajectory build only), `level-recorder`, and `portrait-preview-test` (diagnostic).
 - Level: any level. The project does not name one.
@@ -123,17 +51,6 @@ Do not copy the built mod into the game's Mods folder until the build succeeds.
 
 ## 4. Known blockers
 
-- No Geode build has run yet on this project. Every in-game result is untested.
-- `workflow-codex/trajectory-rebuild` does not compile and still uses frame time for its step.
-- `workflow-codex/dan-analyzer` fails its own test suite.
-- `portrait-preview-test` fails the `check_commit.py` settings-match check. It is a temporary diagnostic setting, not a registry tool. Decision pending.
-- The `README.md` contract-test command points at a `shared/` folder and `tests/test_tools_contract.cpp`. Neither exists on `main`.
-- Codex has committed newer work since Claude's last review. That work is not yet reviewed.
-
-## 5. Structure of this file
-
-1. Verified project state
-2. Prerequisites
-3. Command blocks A–E
-4. Known blockers
-5. Codex's combined findings (pending)
+- Open recorder bugs are tracked in `docs/BUGLOG.md` (R3, R5, R6, R7, R13, R15).
+- The Geode mod can only be built and tested on the user's PC; the agent sandbox has older Geode bindings (T7).
+- 16 of 26 portable test suites are not run by any CI workflow (T8), and CI is manual.
