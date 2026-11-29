@@ -42,6 +42,12 @@ struct Block {
 // Close-approach thresholds in reference pixels (360 px wide). Provisional values.
 inline constexpr std::array<double, 3> kCloseThresholdsPx = {5.0, 10.0, 20.0};
 
+// An episode that starts within this many frames of the previous episode's last frame
+// (same threshold) is the same pass, not a new one: clearance wobbling across the line
+// for a few frames must not count several times (BUGLOG A20). 3 frames merged the
+// keyboard Deadlocked wobble (frames 240, 243, 245) without merging separate passes.
+inline constexpr std::size_t kEpisodeMergeFrames = 3;
+
 // A section is about 5 seconds of frames (fps * 5). Close approaches are counted as
 // episodes: a run of frames below a threshold counts once, when it starts.
 struct Section {
@@ -438,11 +444,17 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
 
     // Close-approach episodes per section and threshold.
     std::array<bool, kCloseThresholdsPx.size()> inside{};
+    std::array<std::size_t, kCloseThresholdsPx.size()> lastInside{};
+    std::array<bool, kCloseThresholdsPx.size()> hasLast{};
     for (std::size_t i = 0; i < active; ++i) {
         auto& section = result.sections[i / sectionFrames];
         for (std::size_t t = 0; t < kCloseThresholdsPx.size(); ++t) {
             const bool now = frameClearance[i] && *frameClearance[i] < kCloseThresholdsPx[t];
-            if (now && !inside[t]) ++section.closeApproaches[t];
+            if (now && !inside[t]) {
+                const bool sameAsPrevious = hasLast[t] && i - lastInside[t] <= kEpisodeMergeFrames;
+                if (!sameAsPrevious) ++section.closeApproaches[t];
+            }
+            if (now) { lastInside[t] = i; hasLast[t] = true; }
             inside[t] = now;
         }
     }

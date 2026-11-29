@@ -323,6 +323,26 @@ int main() {
     // The ordinary session has nothing to ignore.
     assert(good->ignoredSpawnHazardIds.empty());
 
+    // A20: clearance wobbling across a threshold within a few frames is one pass. Episodes start
+    // at 120, 123 and 125 (gaps of 1 and 1 frame outside), then a separate pass at 160.
+    {
+        writeSession(root / "wobble", true, false);
+        std::ofstream g(root / "wobble" / "hitboxes.csv");
+        g << "sequence,phase,geometry_status,entity_type,entity_id,left,top,right,bottom\n";
+        const auto close = [](int i) { return i == 120 || i == 123 || i == 125 || i == 160; };
+        for (int i = 0; i < 200; ++i) {
+            const bool hasPlayer = i >= 100;
+            g << i << ",active_gameplay," << (hasPlayer ? "valid" : "unsupported") << ",frame,,,,,\n";
+            if (!hasPlayer) continue;
+            g << i << ",active_gameplay,valid,player,1,0,0,10,10\n";
+            g << i << ",active_gameplay,valid,hazard,2,40,0,50,10\n";     // clearance 30 throughout
+            if (close(i)) g << i << ",active_gameplay,valid,hazard,5,5,0,15,10\n"; // clearance 0
+        }
+    }
+    auto wobble = ii_analyzer::analyzeSession(root / "wobble", error);
+    assert(wobble && error.empty());
+    for (const auto count : wobble->sections[0].closeApproaches) assert(count == 2);
+
     fs::remove_all(root, ec);
     std::puts("I/I Analyzer v2 tests passed");
     return 0;
