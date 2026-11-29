@@ -83,6 +83,41 @@ int main() {
     assert(judged.aggregate.totalWindows240 == 0);
     assert(judged.aggregate.nervesBySection.weightedMean.value == 0.6);
 
+    // A15: a section with the player on screen and no hazard has no clearance. It counts as
+    // validated for clearance and is left out of the clearance aggregates.
+    {
+        auto withGap = validLevel();
+        dan::SegmentEvidence gap;
+        gap.index = 1;
+        gap.firstSampleIndex = 20;
+        gap.lastSampleIndex = 29;
+        gap.phase = dan::SegmentPhase::ActiveGameplay;
+        gap.noHazards = true;
+        gap.frameWindows = {m(1, dan::EvidenceSource::ImageParser), m(1, dan::EvidenceSource::ImageParser),
+                            m(0, dan::EvidenceSource::ImageParser)};
+        gap.nerves = m(0.6, dan::EvidenceSource::ImageParser);
+        withGap.segments.push_back(gap);
+        withGap.parser.sourceFrameCount = 30;
+        withGap.parser.processedFrameCount = 30;
+        withGap.parser.frameWindows = {m(3, dan::EvidenceSource::ImageParser), m(2, dan::EvidenceSource::ImageParser),
+                                       m(0, dan::EvidenceSource::ImageParser)};
+        const auto gapJudged = dan::judge(withGap);
+        assert(gapJudged.status == dan::JudgeStatus::ValidatedForCalibration);
+        assert(gapJudged.consistency == dan::ConsistencyStatus::Consistent);
+        assert(gapJudged.activeSegmentCount == 2 && gapJudged.validatedClearanceSegmentCount == 2);
+        assert(gapJudged.aggregate.noHazardSectionCount == 1);
+        assert(gapJudged.aggregate.sectionMeanClearance.sectionCount == 1);
+        assert(gapJudged.aggregate.sectionMeanClearance.weightedMean.value == 8.0);
+        // The same section without the flag is unvalidated clearance, as before.
+        withGap.segments[1].noHazards = false;
+        const auto plain = dan::judge(withGap);
+        assert(plain.status != dan::JudgeStatus::ValidatedForCalibration && plain.validatedClearanceSegmentCount == 1);
+        // A section flagged as hazard-free cannot also carry a measured clearance.
+        withGap.segments[1].noHazards = true;
+        withGap.segments[1].clearance.meanPx = m(3, dan::EvidenceSource::ImageParser);
+        assert(dan::judge(withGap).status == dan::JudgeStatus::Rejected);
+    }
+
     // Startup idle is retained but excluded from active difficulty aggregates.
     auto idle = level.segments.front();
     idle.index = 1;

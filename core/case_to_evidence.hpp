@@ -73,6 +73,8 @@ inline dan::LevelEvidence caseToEvidence(const CaseFile& c) {
         seg.firstSampleIndex = s.firstFrame;
         seg.lastSampleIndex = s.lastFrame;
         seg.phase = dan::SegmentPhase::ActiveGameplay;
+        // Like every other measurement, hazard-free is validated only on a trusted session.
+        seg.noHazards = s.noHazards && state == dan::EvidenceState::Validated;
         seg.clearance.meanPx = toMeasurement(s.mean, state);
         seg.clearance.medianPx = toMeasurement(s.median, state);
         seg.clearance.minimumPx = toMeasurement(s.minimum, state);

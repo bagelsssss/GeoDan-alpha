@@ -42,6 +42,25 @@ struct Block {
 // Close-approach thresholds in reference pixels (360 px wide). Provisional values.
 inline constexpr std::array<double, 3> kCloseThresholdsPx = {5.0, 10.0, 20.0};
 
+// An episode that starts within this many frames of the previous episode's last frame
+// (same threshold) is the same pass, not a new one: clearance wobbling across the line
+// for a few frames must not count several times (BUGLOG A20). 3 frames merged the
+// keyboard Deadlocked wobble (frames 240, 243, 245) without merging separate passes.
+inline constexpr std::size_t kEpisodeMergeFrames = 3;
+
+// Clearance histogram (schema v2 of the case file): frame counts in bins with these upper
+// edges in reference pixels, plus one open-ended last bin. A sample c goes into the bin
+// numbered by how many edges are <= c, so 5.0 is in bin 1 (the same "below" rule as the
+// close-approach thresholds). The Dan Analyzer's skill solver reads it.
+inline constexpr std::array<double, 6> kClearanceEdgesPx = {5.0, 10.0, 20.0, 40.0, 80.0, 160.0};
+inline constexpr std::size_t kClearanceBins = kClearanceEdgesPx.size() + 1;
+
+inline std::size_t clearanceBin(double clearancePx) {
+    std::size_t bin = 0;
+    while (bin < kClearanceEdgesPx.size() && clearancePx >= kClearanceEdgesPx[bin]) ++bin;
+    return bin;
+}
+
 // A section is about 5 seconds of frames (fps * 5). Close approaches are counted as
 // episodes: a run of frames below a threshold counts once, when it starts.
 struct Section {
@@ -52,6 +71,13 @@ struct Section {
     std::array<std::uint32_t, 2> playerPresses{}, playerReleases{};
     image_parser::ClearanceStatistics clearance;
     std::array<std::uint32_t, kCloseThresholdsPx.size()> closeApproaches{};
+    // Frames with a measured clearance, by bin (see kClearanceEdgesPx). Sums to clearance.meanPx.sampleCount.
+    std::array<std::uint32_t, kClearanceBins> clearanceHistogram{};
+    // Frames with a player on screen, and how many of them had no hazard at all (A15).
+    std::uint32_t playerFrames = 0, hazardFreeFrames = 0;
+    // A stretch with the player on screen and no hazard in any of those frames has no
+    // clearance because there was nothing to clear. That is measured, not missing.
+    bool noHazards() const { return playerFrames > 0 && hazardFreeFrames == playerFrames; }
 };
 
 struct Result {
@@ -310,6 +336,7 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
     result.analyzedFrames = active;
     result.endScreenFrames = frames->size() - active;
     std::vector<std::optional<double>> frameClearance(frames->size());
+    std::vector<bool> framePlayerOnly(frames->size(), false);   // player present, no hazard (A15)
     std::vector<double> allClearances;
     // A21: the spike under the player at spawn is not a hazard to the run; ignore it throughout.
     result.ignoredSpawnHazardIds = spawnOverlapHazardIds(byIndex, active);
@@ -327,7 +354,8 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
             if (e.kind == image_parser::EntityKind::Hazard && !ignoredSpawnHazard(e.id))
                 hazards.push_back(&e.bounds);
         }
-        if (players.empty() || hazards.empty()) continue;
+        if (players.empty()) continue;
+        if (hazards.empty()) { framePlayerOnly[i] = true; continue; }
         double closest = std::numeric_limits<double>::infinity();
         for (const auto* p : players)
             for (const auto* h : hazards)
@@ -369,6 +397,8 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         if (i % sectionFrames == 0) section.firstFrame = i;
         section.lastFrame = i;
         if (frameClearance[i]) sectionClearances[i / sectionFrames].push_back(*frameClearance[i]);
+        if (frameClearance[i] || framePlayerOnly[i]) ++section.playerFrames;
+        if (framePlayerOnly[i]) ++section.hazardFreeFrames;
     }
 
     for (const auto& e : *events) {
@@ -433,16 +463,24 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         block.pressClearanceMeanPx = press.meanPx;
     }
 
-    for (std::size_t s = 0; s < sectionCount; ++s)
+    for (std::size_t s = 0; s < sectionCount; ++s) {
         result.sections[s].clearance = image_parser::clearanceStatistics(sectionClearances[s]);
+        for (const double c : sectionClearances[s]) ++result.sections[s].clearanceHistogram[clearanceBin(c)];
+    }
 
     // Close-approach episodes per section and threshold.
     std::array<bool, kCloseThresholdsPx.size()> inside{};
+    std::array<std::size_t, kCloseThresholdsPx.size()> lastInside{};
+    std::array<bool, kCloseThresholdsPx.size()> hasLast{};
     for (std::size_t i = 0; i < active; ++i) {
         auto& section = result.sections[i / sectionFrames];
         for (std::size_t t = 0; t < kCloseThresholdsPx.size(); ++t) {
             const bool now = frameClearance[i] && *frameClearance[i] < kCloseThresholdsPx[t];
-            if (now && !inside[t]) ++section.closeApproaches[t];
+            if (now && !inside[t]) {
+                const bool sameAsPrevious = hasLast[t] && i - lastInside[t] <= kEpisodeMergeFrames;
+                if (!sameAsPrevious) ++section.closeApproaches[t];
+            }
+            if (now) { lastInside[t] = i; hasLast[t] = true; }
             inside[t] = now;
         }
     }

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GeoDan I/I Analyzer case file v1",
+  "description": "What the I/I Analyzer hands to the Dan Analyzer. A metric that was not measured has a null value, never a zero.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "session", "verdict", "totals", "motion", "sections"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "kind": { "const": "geodan_case_file" },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level_name", "stop_reason", "fps", "width", "height", "dual_mode", "frames_total", "frames_analyzed", "frames_unsupported", "end_screen_frames", "end_screen_inputs"],
+      "properties": {
+        "level_name": { "type": "string" },
+        "stop_reason": { "type": "string" },
+        "fps": { "type": "integer", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 0 },
+        "height": { "type": "integer", "minimum": 0 },
+        "dual_mode": { "type": "boolean" },
+        "frames_total": { "type": "integer", "minimum": 0 },
+        "frames_analyzed": { "type": "integer", "minimum": 0 },
+        "frames_unsupported": { "type": "integer", "minimum": 0 },
+        "end_screen_frames": { "type": "integer", "minimum": 0 },
+        "end_screen_inputs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "findings"],
+      "properties": {
+        "level": { "enum": ["trusted", "degraded", "rejected"] },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["severity", "code", "detail"],
+            "properties": {
+              "severity": { "enum": ["note", "degraded", "rejected"] },
+              "code": { "type": "string" },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["presses", "releases", "close_approaches"],
+      "properties": {
+        "presses": { "$ref": "#/$defs/pair" },
+        "releases": { "$ref": "#/$defs/pair" },
+        "close_approaches": { "$ref": "#/$defs/triple" }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["known", "players"],
+      "properties": {
+        "known": { "type": "boolean" },
+        "players": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["takeoff", "no_takeoff", "unknown", "deviations", "deviations_by_cause"],
+            "properties": {
+              "takeoff": { "type": "integer", "minimum": 0 },
+              "no_takeoff": { "type": "integer", "minimum": 0 },
+              "unknown": { "type": "integer", "minimum": 0 },
+              "deviations": { "type": "integer", "minimum": 0 },
+              "deviations_by_cause": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "integer", "minimum": 0 }, "description": "press, touch, contact, unexplained" }
+            }
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "first_frame", "last_frame", "presses", "releases", "close_approaches", "clearance"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "first_frame": { "type": "integer", "minimum": 0 },
+          "last_frame": { "type": "integer", "minimum": 0 },
+          "presses": { "$ref": "#/$defs/pair" },
+          "releases": { "$ref": "#/$defs/pair" },
+          "close_approaches": { "$ref": "#/$defs/triple" },
+          "no_hazards": { "type": "boolean", "description": "Player on screen and no hazard on screen for the whole section: nothing to clear. Optional; absent means false." },
+          "clearance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mean", "median", "minimum", "percentile10", "histogram"],
+            "properties": {
+              "mean": { "$ref": "#/$defs/metric" },
+              "median": { "$ref": "#/$defs/metric" },
+              "minimum": { "$ref": "#/$defs/metric" },
+              "percentile10": { "$ref": "#/$defs/metric" },
+              "histogram": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "integer", "minimum": 0 },
+                             "description": "Frames with a measured clearance by bin: under 5, 10, 20, 40, 80 and 160 reference pixels, then 160 and over. A value on an edge is in the bin above it. Sums to the samples of the clearance metrics." }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "pair": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 }, "description": "player 1, player 2" },
+    "triple": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 0 }, "description": "close approaches below 5, 10 and 20 reference pixels" },
+    "metric": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["status", "samples", "value"],
+          "properties": { "status": { "const": "measured" }, "samples": { "type": "integer", "minimum": 0 }, "value": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "additionalProperties": false, "required": ["status", "samples", "value"],
+          "properties": { "status": { "enum": ["unsupported", "missing"] }, "samples": { "type": "integer", "minimum": 0 }, "value": { "type": "null" } } }
+      ]
+    }
+  }
+}

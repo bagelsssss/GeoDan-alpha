@@ -101,6 +101,12 @@ int main() {
         const auto fit = fitScale(s.rawTotal, 9.0);
         assert(fit && std::abs(scoreCase(c, *fit).value - 9.0) < 1e-9);
         assert(!fitScale(0.0, 6.5) && !fitScale(-1.0, 6.5));
+        // A18: the mean of runs lands on the target; the runs land above and below it.
+        const auto mean = fitScaleToMeanOfRuns({34.0, 40.25}, 6.50);
+        assert(mean && std::abs(*mean * (34.0 + 40.25) / 2.0 - 6.50) < 1e-9);
+        assert(*mean * 40.25 > 6.50 && *mean * 34.0 < 6.50);
+        assert(!fitScaleToMeanOfRuns({}, 6.5) && !fitScaleToMeanOfRuns({0.0, 0.0}, 6.5));
+        assert(!fitScaleToMeanOfRuns({-1.0, 5.0}, 6.5));
     }
 
     // Labels follow the five sublevels (see test_dan_analyzer_model for the full set).

@@ -191,8 +191,13 @@ struct SegmentEvidence {
     Measurement nerves;
     std::uint32_t unsupportedHitboxCount = 0;
     Measurement rawDifficultyContribution;
+    // The player was on screen for this section and no hazard was. There is no clearance
+    // to measure; the section counts as validated for clearance with zero difficulty (A15).
+    bool noHazards = false;
 
     bool valid() const {
+        if (noHazards && (clearance.meanPx.present || clearance.medianPx.present ||
+                          clearance.minimumPx.present || clearance.percentile10Px.present)) return false;
         if (phase == SegmentPhase::Unknown || lastSampleIndex < firstSampleIndex) return false;
         const Measurement* values[] = {
             &clearance.meanPx, &clearance.medianPx, &clearance.minimumPx,
@@ -329,6 +334,7 @@ struct LevelFeatureAggregate {
     std::uint32_t timingSections120 = 0;
     std::uint32_t timingSections240 = 0;
     std::uint32_t activeSectionCount = 0;
+    std::uint32_t noHazardSectionCount = 0;
     std::uint32_t confirmedEasierRouteCount = 0;
     bool countOverflow = false;
     Measurement maximumDifficultyBypassFraction;
@@ -458,9 +464,13 @@ inline LevelFeatureAggregate aggregateActiveSections(const LevelEvidence& level)
     for (const auto& segment : level.segments) {
         if (segment.phase != SegmentPhase::ActiveGameplay) continue;
         ++result.activeSectionCount;
-        means.push_back(&segment.clearance.meanPx);
-        medians.push_back(&segment.clearance.medianPx);
-        minimums.push_back(&segment.clearance.minimumPx);
+        if (segment.noHazards) {
+            ++result.noHazardSectionCount;   // nothing to clear: left out of the clearance aggregates
+        } else {
+            means.push_back(&segment.clearance.meanPx);
+            medians.push_back(&segment.clearance.medianPx);
+            minimums.push_back(&segment.clearance.minimumPx);
+        }
         nerves.push_back(&segment.nerves);
         if (segment.frameWindows.windows60.present &&
             segment.frameWindows.windows60.valid() &&
@@ -507,9 +517,10 @@ inline LevelFeatureAggregate aggregateActiveSections(const LevelEvidence& level)
 inline ConsistencyStatus validateAggregateConsistency(
     const LevelEvidence& level, const LevelFeatureAggregate& aggregate) {
     if (aggregate.countOverflow) return ConsistencyStatus::Inconsistent;
+    const std::uint32_t hazardSectionCount = aggregate.activeSectionCount - aggregate.noHazardSectionCount;
     bool complete = aggregate.activeSectionCount > 0 &&
-        aggregate.sectionMeanClearance.sectionCount == aggregate.activeSectionCount &&
-        aggregate.sectionMinimumClearance.sectionCount == aggregate.activeSectionCount &&
+        aggregate.sectionMeanClearance.sectionCount == hazardSectionCount &&
+        aggregate.sectionMinimumClearance.sectionCount == hazardSectionCount &&
         aggregate.nervesBySection.sectionCount == aggregate.activeSectionCount &&
         aggregate.timingSections60 == aggregate.activeSectionCount &&
         aggregate.timingSections120 == aggregate.activeSectionCount &&
@@ -519,14 +530,16 @@ inline ConsistencyStatus validateAggregateConsistency(
     const auto& summary = level.parser;
     const auto& mean = summary.clearance.meanPx;
     const auto& minimum = summary.clearance.minimumPx;
-    if (!mean.present || !minimum.present ||
+    if (((!mean.present || !minimum.present) && hazardSectionCount > 0) ||
         !summary.frameWindows.windows60.present ||
         !summary.frameWindows.windows120.present ||
         !summary.frameWindows.windows240.present ||
         !summary.nerves.present) return ConsistencyStatus::Incomplete;
 
-    if (!approximatelyEqual(mean.value, aggregate.sectionMeanClearance.weightedMean.value) ||
-        !approximatelyEqual(minimum.value, aggregate.sectionMinimumClearance.minimumOfSections.value) ||
+    const bool clearanceDiffers = hazardSectionCount > 0 &&
+        (!approximatelyEqual(mean.value, aggregate.sectionMeanClearance.weightedMean.value) ||
+         !approximatelyEqual(minimum.value, aggregate.sectionMinimumClearance.minimumOfSections.value));
+    if (clearanceDiffers ||
         !approximatelyEqual(summary.frameWindows.windows60.value,
                             static_cast<double>(aggregate.totalWindows60)) ||
         !approximatelyEqual(summary.frameWindows.windows120.value,
@@ -536,7 +549,7 @@ inline ConsistencyStatus validateAggregateConsistency(
         !approximatelyEqual(summary.nerves.value, aggregate.nervesBySection.weightedMean.value)) {
         return ConsistencyStatus::Inconsistent;
     }
-    if (mean.sampleCount != aggregate.sectionMeanClearance.weightedMean.sampleCount)
+    if (hazardSectionCount > 0 && mean.sampleCount != aggregate.sectionMeanClearance.weightedMean.sampleCount)
         return ConsistencyStatus::Inconsistent;
     return ConsistencyStatus::Consistent;
 }
@@ -625,9 +638,10 @@ inline JudgeResult judge(const LevelEvidence& level) {
         previousSegmentIndex = segment.index;
         if (segment.phase != SegmentPhase::ActiveGameplay) continue;
         ++result.activeSegmentCount;
-        const bool clearanceOk = segment.clearance.meanPx.validatedFrom(EvidenceSource::ImageParser) &&
-                                 segment.clearance.medianPx.validatedFrom(EvidenceSource::ImageParser) &&
-                                 segment.clearance.minimumPx.validatedFrom(EvidenceSource::ImageParser);
+        const bool clearanceOk = segment.noHazards ||
+                                 (segment.clearance.meanPx.validatedFrom(EvidenceSource::ImageParser) &&
+                                  segment.clearance.medianPx.validatedFrom(EvidenceSource::ImageParser) &&
+                                  segment.clearance.minimumPx.validatedFrom(EvidenceSource::ImageParser));
         const bool timingOk = segment.frameWindows.windows60.validatedFrom(EvidenceSource::ImageParser) &&
                               segment.frameWindows.windows120.validatedFrom(EvidenceSource::ImageParser) &&
                               segment.frameWindows.windows240.validatedFrom(EvidenceSource::ImageParser);

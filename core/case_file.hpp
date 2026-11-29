@@ -28,7 +28,10 @@
 
 namespace geodan::core::casefile {
 
-inline constexpr std::uint32_t kSchemaVersion = 1;
+// Version 2 adds the per-section clearance histogram. Version 1 files still read; their
+// sections have no histogram (histogramKnown is false).
+inline constexpr std::uint32_t kSchemaVersion = 2;
+inline constexpr std::uint32_t kOldestReadableSchemaVersion = 1;
 inline constexpr const char* kKind = "geodan_case_file";
 
 struct MetricValue {
@@ -43,6 +46,11 @@ struct CaseSection {
     std::array<std::uint32_t, 2> presses{}, releases{};
     std::array<std::uint32_t, ii_analyzer::kCloseThresholdsPx.size()> closeApproaches{};
     MetricValue mean, median, minimum, percentile10;   // clearance in reference pixels
+    // Frames by clearance bin, edges in ii_analyzer::kClearanceEdgesPx. Sums to the samples of the
+    // clearance metrics. Present from schema version 2.
+    bool histogramKnown = false;
+    std::array<std::uint32_t, ii_analyzer::kClearanceBins> histogram{};
+    bool noHazards = false;   // player on screen, no hazard on screen: no clearance to measure (A15)
 };
 
 struct MotionPlayer {
@@ -140,6 +148,9 @@ inline CaseFile buildCaseFile(const std::filesystem::path& session, const verdic
         c.presses = s.playerPresses;
         c.releases = s.playerReleases;
         c.closeApproaches = s.closeApproaches;
+        c.noHazards = s.noHazards();
+        c.histogramKnown = true;
+        c.histogram = s.clearanceHistogram;
         c.mean = toMetric(s.clearance.meanPx);
         c.median = toMetric(s.clearance.medianPx);
         c.minimum = toMetric(s.clearance.minimumPx);
@@ -230,8 +241,11 @@ inline std::string caseFileJson(const CaseFile& c) {
         o << (i ? ",\n    " : "\n    ") << "{\"index\": " << s.index << ", \"first_frame\": " << s.firstFrame
           << ", \"last_frame\": " << s.lastFrame << ", \"presses\": " << arrayJson(s.presses)
           << ", \"releases\": " << arrayJson(s.releases) << ", \"close_approaches\": " << arrayJson(s.closeApproaches)
+          << ", \"no_hazards\": " << (s.noHazards ? "true" : "false")
           << ", \"clearance\": {\"mean\": " << metricJson(s.mean) << ", \"median\": " << metricJson(s.median)
-          << ", \"minimum\": " << metricJson(s.minimum) << ", \"percentile10\": " << metricJson(s.percentile10) << "}}";
+          << ", \"minimum\": " << metricJson(s.minimum) << ", \"percentile10\": " << metricJson(s.percentile10);
+        if (c.schemaVersion >= 2) o << ", \"histogram\": " << arrayJson(s.histogram);
+        o << "}}";
     }
     o << (c.sections.empty() ? "]\n}\n" : "\n  ]\n}\n");
     return o.str();
@@ -315,7 +329,8 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
 
     CaseFile c;
     if (!getU32(root, "schema_version", c.schemaVersion)) return fail("missing_schema_version");
-    if (c.schemaVersion != kSchemaVersion) return fail("unsupported_schema_version");
+    if (c.schemaVersion < kOldestReadableSchemaVersion || c.schemaVersion > kSchemaVersion)
+        return fail("unsupported_schema_version");
     std::string kind;
     if (!getString(root, "kind", kind) || kind != kKind) return fail("wrong_kind");
 
@@ -380,6 +395,28 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
             !getMetric(*clearance, "median", s.median) || !getMetric(*clearance, "minimum", s.minimum) ||
             !getMetric(*clearance, "percentile10", s.percentile10))
             return fail("bad_section");
+        // no_hazards is optional so case files written before A15 still read (false).
+        if (const auto* nh = item.find("no_hazards")) {
+            if (!nh->isBool()) return fail("bad_section");
+            s.noHazards = nh->boolean;
+        }
+        if (s.noHazards) {
+            const MetricValue* all[] = {&s.mean, &s.median, &s.minimum, &s.percentile10};
+            for (const auto* m : all) if (m->status == "measured") return fail("no_hazards_with_clearance");
+            for (const auto n : s.closeApproaches) if (n != 0) return fail("no_hazards_with_close_approaches");
+        }
+        // The histogram is required from version 2 on and absent before. Its counts are the frames
+        // with a measured clearance, so they must add up to the metric samples.
+        if (c.schemaVersion >= 2) {
+            if (!getArray(*clearance, "histogram", s.histogram)) return fail("bad_histogram");
+            s.histogramKnown = true;
+            std::uint64_t counted = 0;
+            for (const auto n : s.histogram) counted += n;
+            const std::uint64_t expected = s.mean.status == "measured" ? s.mean.samples : 0;
+            if (counted != expected) return fail("histogram_does_not_match_samples");
+        } else if (clearance->find("histogram")) {
+            return fail("histogram_in_old_schema");
+        }
         if (s.lastFrame < s.firstFrame) return fail("section_range_reversed");
         if (!c.sections.empty() && s.firstFrame <= c.sections.back().lastFrame) return fail("sections_out_of_order");
         if (s.lastFrame >= c.framesAnalyzed) return fail("section_beyond_analyzed_frames");
