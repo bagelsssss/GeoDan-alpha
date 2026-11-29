@@ -119,11 +119,44 @@ inline std::optional<std::string> jsonStringField(const std::string& json, const
     if (at == std::string::npos || json.find(token, at + token.size()) != std::string::npos) return {};
     const auto colon = json.find(':', at + token.size());
     if (colon == std::string::npos) return {};
-    const auto quote = json.find('"', colon + 1);
-    if (quote == std::string::npos) return {};
-    const auto end = json.find('"', quote + 1);
-    if (end == std::string::npos) return {};
-    return json.substr(quote + 1, end - quote - 1);
+    // The value must start with a quote; null or a number is not a string (BUGLOG A13).
+    const auto quote = json.find_first_not_of(" \t\r\n", colon + 1);
+    if (quote == std::string::npos || json[quote] != '"') return {};
+    std::string value;
+    for (std::size_t i = quote + 1; i < json.size(); ++i) {
+        const char ch = json[i];
+        if (ch == '"') return value;
+        if (ch != '\\') { value.push_back(ch); continue; }
+        if (++i >= json.size()) return {};
+        switch (json[i]) {
+            case '"': value.push_back('"'); break;
+            case '\\': value.push_back('\\'); break;
+            case '/': value.push_back('/'); break;
+            case 'n': value.push_back('\n'); break;
+            case 't': value.push_back('\t'); break;
+            case 'r': value.push_back('\r'); break;
+            case 'b': value.push_back('\b'); break;
+            case 'f': value.push_back('\f'); break;
+            case 'u': { // \u00XX only (the recorder escapes control bytes this way)
+                if (i + 4 >= json.size()) return {};
+                unsigned code = 0;
+                for (int k = 1; k <= 4; ++k) {
+                    const char h = json[i + k];
+                    code <<= 4;
+                    if (h >= '0' && h <= '9') code |= static_cast<unsigned>(h - '0');
+                    else if (h >= 'a' && h <= 'f') code |= static_cast<unsigned>(h - 'a' + 10);
+                    else if (h >= 'A' && h <= 'F') code |= static_cast<unsigned>(h - 'A' + 10);
+                    else return {};
+                }
+                if (code > 0x7f) return {}; // not produced by the recorder; refuse rather than guess
+                value.push_back(static_cast<char>(code));
+                i += 4;
+                break;
+            }
+            default: return {};
+        }
+    }
+    return {}; // unterminated
 }
 
 inline std::optional<std::uint64_t> jsonUnsignedField(const std::string& json, const std::string& key) {

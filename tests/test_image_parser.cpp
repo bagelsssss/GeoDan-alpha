@@ -188,5 +188,18 @@ int main() {
         assert(result->sections[2].firstSampleIndex == 6 && result->sections[2].lastSampleIndex == 11);
         std::filesystem::remove_all(path);
     }
+    // A13: string fields are unescaped, and a non-string value is not read as one.
+    {
+        const std::string json =
+            "{\n  \"level_name\": \"A \\\"quoted\\\" \\\\ name\\n\\u0001\",\n  \"stop_reason\": null,\n"
+            "  \"status\": \"complete\"\n}\n";
+        const auto name = jsonStringField(json, "level_name");
+        assert(name && *name == std::string("A \"quoted\" \\ name\n\x01"));
+        assert(!jsonStringField(json, "stop_reason"));   // null, not the next string
+        const auto status = jsonStringField(json, "status");
+        assert(status && *status == "complete");
+        assert(!jsonStringField("{\"k\": \"unterminated}", "k"));
+        assert(!jsonStringField("{\"k\": \"bad \\q escape\"}", "k"));
+    }
     std::cout << "Image Parser tests passed\n";
 }
