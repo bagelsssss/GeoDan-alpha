@@ -8,7 +8,7 @@ Status: spec for the user to build and record. Written 2026-11-29. Purpose: sess
 - Normal size, no mini. Start at 1x speed. Use the default background; decoration is allowed but not needed.
 - One block = 30 units. Heights below are in blocks above the ground.
 - Plain solid blocks only: the standard square block, object id 1.
-- The cube jumps about 2 blocks high (about 65 units, from the old repo, not yet verified here), so nothing the player must climb is taller than 2 blocks. The 3-high wall in section 5 is only there to crash into.
+- The cube jumps about 2 blocks high (about 65 units, from the old repo, not yet verified here), so nothing is climbed from the ground that is taller than 2 blocks. The 3-high block in the section 3 staircase is only reached from the 2-high block beside it, and the 3-high wall in section 5 is only there to crash into.
 
 ## Sections, in order
 Leave 15 blocks of empty ground between sections so each one starts from a settled state on the ground.
@@ -17,7 +17,7 @@ Leave 15 blocks of empty ground between sections so each one starts from a settl
 |---|---|---|---|
 | 1 | Flat run | 30 blocks of open ground, nothing else | Constant speed and the spawn state. No input needed: the position should be a straight line. |
 | 2 | Jump lab | 80 blocks of open ground | The player taps and holds at known lengths (see Inputs). Fits the jump arc and gravity. |
-| 3 | Steps up | A 1-high block, a 2-high block, then a 1-high and a 2-high block touching (a staircase). Every block 6 wide, 8 blocks of ground between the groups | Landing on top of a block, the edge fall, and a jump from one block onto a higher one. |
+| 3 | Steps up | A 1-high block, a 2-high block, then a 2-high and a 3-high block touching (a staircase). Every block 6 wide, 8 blocks of ground between the groups | Landing on top of a block, the edge fall, and a jump from one block onto a higher one (2 high up to 3 high). |
 | 4 | Pit | A 1-high, 3-wide stair touching a 2-high platform, 12 blocks long, then ground | A long fall, landing on the ground, the fall speed cap. |
 | 5 | Wall | One block 3 high and 1 wide | A wall crash. The recorder already stops at the touch, so this gives the exact death frame. |
 | 6 | Speed 2x | A speed portal to 2x, then sections 2 and 3 again (shorter: 40 blocks of open ground, then a 1-high and a 2-high step), then a wall | The same fit at a second speed. |
