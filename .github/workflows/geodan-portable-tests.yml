@@ -1,0 +1,42 @@
+name: GeoDan all portable tests
+
+# Runs every portable test in tests/ and builds the command-line tools. New tests are picked
+# up by the glob, so this workflow does not need editing when a test is added (T8).
+# Manual only, like the other workflows.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run every test
+        run: |
+          set -u
+          mkdir -p /tmp/geodan-tests
+          failed=0
+          count=0
+          for test in tests/test_*.cpp; do
+            name=$(basename "$test" .cpp)
+            count=$((count + 1))
+            echo "::group::$name"
+            if g++ -std=c++20 -Wall -Wextra -Werror -pthread -Icore -I. "$test" -o "/tmp/geodan-tests/$name" && "/tmp/geodan-tests/$name"; then
+              echo "ok $name"
+            else
+              echo "::error::$name failed"
+              failed=$((failed + 1))
+            fi
+            echo "::endgroup::"
+          done
+          echo "$count tests, $failed failed"
+          test "$failed" -eq 0
+      - name: Build the command-line tools
+        run: |
+          for tool in cli/*.cpp; do
+            name=$(basename "$tool" .cpp)
+            g++ -std=c++20 -O2 -Wall -Wextra -Werror -pthread -Icore -I. "$tool" -o "/tmp/geodan-tests/$name"
+          done
