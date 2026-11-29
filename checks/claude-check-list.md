@@ -234,3 +234,9 @@
 - First thing to check on a real session: that the vertices are in the same space as `world_x`/`world_y` in `states.csv`.
 - Not promoted to `~/main-workflow`.
 
+## 2026-11-29: trajectory P1 (free-air cube model)
+- `tests/test_trajectory_model.cpp` replays 10 recorded jumps (sessions 2, 3, 4, 6 of `media-and-test-footage`) and a flat run: whole y trace within 0.02 px, x within the file's printed resolution plus 0.02. Built and run here.
+- Fixtures are generated from the recorded sessions (`tests/trajectory_fixtures.inc`); the launch sub-step per jump is a fitted input, not a prediction.
+- Checked on one recorded jump at 0.7x only. 2x, 3x and 4x are refused, not guessed.
+- Needs the PC: nothing (portable code only). Not promoted to `~/main-workflow`.
+

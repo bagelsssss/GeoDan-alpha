@@ -83,3 +83,15 @@ The model is fitted and checked against recorded sessions: per-frame position er
 2. Shifted-press replays: re-sync later presses, cap at the next safe landing, or keep strict level-end and accept conservative windows?
 3. Which sessions can you supply for P1 first? A short cube-only level would be best.
 4. Should P3 change the case file schema to v3 right away, or wait until P2 shows what the data looks like?
+
+## P1 results (2026-11-29, free-air cube)
+
+Fitted to `media-and-test-footage` sessions 1-4 and 6 (test level 2). Those sessions have no `level_objects.csv` (recorded on a build without the dump), so blocks are not modelled yet.
+
+- **Time.** Physics runs in fixed 1/480 s steps. A captured frame holds 8 of them at 60 fps, but when the game hitches it holds 6 or 10 (x step 3.90 or 6.49 at 1x). Read the count off x: `round(dx / (speed / 480))`. With that, a hitching session (session 3) fits as well as a clean one.
+- **Speed.** 311.58 units/s at 1x (5.193 per frame); measured 387.45 (2x), 468.00 (3x), 576.00 (4x), 251.27 (0.7x). The model uses the standard values 387.42 and 251.16.
+- **Jump at 1x.** Per sub-step `y += vy / 8; vy -= gravity / 8` with launch velocity 9.916 and gravity 0.77756 (units per frame, per frame squared). All 10 recorded 1x ground and block jumps fit to 0.008 px (whole airborne trace, including landing).
+- **Launch sub-step.** A press starts the jump part-way through a captured frame: 0 to 7 sub-steps in. It cannot be read from capture timestamps (two presses with the same capture phase gave different sub-steps), so it is a per-press input that a fit finds.
+- **Jump at 0.7x** (one jump): launch velocity 9.416, gravity 0.7633, apex 58.6 above the floor against 63.8 at 1x. The `gravity` column of `states.csv` changes at speed portals in session 6 (0.958 at 1x, 0.957 at 2x, 0.961 at 3x/4x, 0.940 at 0.7x) and the 0.7x acceleration scales with it (ratio 0.8119 against 0.8115 at 1x), but the launch velocity does not scale with it. Not understood; 2x, 3x and 4x have no recorded jump yet, so their jump constants are unfitted and the model refuses a launch there.
+- **x precision.** `states.csv` x has 6 significant digits (A32) and the game adds to x in 32-bit floats, so the replay's x agrees within the file's resolution plus about 0.02 px per 14 frames near x = 8600.
+- **Not in P1.** Block tops, walk-off edges, ceilings, held-through-landing rejumps, death. A jump in session 2 (frame 363) lands on a block and is left out of the tests for that reason.
