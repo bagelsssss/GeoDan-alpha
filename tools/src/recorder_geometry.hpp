@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/hitbox_model.hpp"
+#include "core/level_objects.hpp"
 #include "core/recorder_geometry.hpp"
 #include "overlay_renderer.hpp"
 
@@ -18,6 +19,7 @@ namespace geodan::tools::capture {
 namespace hb = geodan::core::hitbox;
 namespace rec = geodan::core::recorder;
 namespace overlay = geodan::tools::overlay;
+namespace lvl = geodan::core::level;
 
 inline rec::CaptureBounds mapObjectLayerRect(
     const CCRect& rect, CCNode* objectLayer, const rec::CaptureTransform& transform) {
@@ -156,6 +158,54 @@ inline rec::FrameGeometry snapshotGeometry(
         markUnsupported(frame, "no_player");
     }
     return frame;
+}
+
+// One-time dump of the level's collidable geometry for level_objects.csv (BUGLOG A27, trajectory
+// P0). Uses the same object filter and the same shape builder as the per-frame hazard snapshot, so
+// the two agree. The index is the object-array position plus one: the id hitboxes.csv gives a
+// hazard. Coordinates are the object layer's, in level units. An object whose shape cannot be
+// taken is kept with a reason and no polygon, so the simulator knows it is there and does not
+// treat the space as empty. Not compiled or run in the agent sandbox.
+inline std::vector<lvl::LevelObject> snapshotLevelObjects(PlayLayer* layer) {
+    std::vector<lvl::LevelObject> objects;
+    if (!layer || !layer->m_objects) return objects;
+    objects.reserve(layer->m_objects->count());
+
+    for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+        auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+        if (!object || object->getGroupDisabled() || object->m_isNoTouch) continue;
+
+        const int type = static_cast<int>(object->getType());
+        if (type == 7) continue;                 // decoration is explicitly non-collidable
+        if (hb::isRecorderIgnored(type)) continue;
+        const auto classification = hb::classifyType(type);
+        if (!classification.draw) continue;
+
+        lvl::LevelObject entry;
+        entry.index = static_cast<std::uint64_t>(i) + 1;
+        entry.type = type;
+        switch (classification.category) {
+            case hb::Category::Hazard: entry.category = lvl::ObjectCategory::Hazard; break;
+            case hb::Category::Solid: entry.category = lvl::ObjectCategory::Solid; break;
+            case hb::Category::Modifier: entry.category = lvl::ObjectCategory::Modifier; break;
+            case hb::Category::Unclassified: entry.category = lvl::ObjectCategory::Unclassified; break;
+        }
+
+        std::vector<hb::Pt> polygon;
+        hb::Category category = hb::Category::Unclassified;
+        bool hazardEdge = false;
+        hb::Pt edgeA, edgeB;
+        if (!overlay::buildShape(object, true, polygon, category, hazardEdge, edgeA, edgeB)) {
+            entry.status = "shape_failed";
+        } else {
+            for (const auto& vertex : polygon)
+                entry.vertices.push_back({static_cast<double>(vertex.x), static_cast<double>(vertex.y)});
+            if (hazardEdge) entry.status = "hazard_edge";            // lethal edge, not a filled shape
+            else if (polygon.size() < 3) entry.status = "polygon_too_small";
+        }
+        objects.push_back(std::move(entry));
+    }
+    return objects;
 }
 
 } // namespace geodan::tools::capture

@@ -1,6 +1,6 @@
 # Trajectory submod: design for approval
 
-Status: **design only, nothing implemented.** Written 2026-11-29 after an interview with the user. It answers bug A27 (solids are not measured) and gives the I/I Analyzer and the Dan Analyzer the timing windows the judge currently lacks.
+Status: **design approved by the user (2026-11-29). P0 is built on `workflow-claude/level-objects`: the portable `level_objects.csv` format, writer and reader are tested here; the mod-side dump is written but not compiled or run in game. P1 onward is not started.** Written 2026-11-29 after an interview with the user. It answers bug A27 (solids are not measured) and gives the I/I Analyzer and the Dan Analyzer the timing windows the judge currently lacks.
 
 Repo rule: the trajectory is built from the Geode bindings and our own measurements. The old trajectory implementation is not consulted, copied or ported. `docs/trajectory-eclipse-reference.md` is architecture research only.
 
@@ -70,7 +70,14 @@ The model is fitted and checked against recorded sessions: per-frame position er
 - **Recording rate.** The recorder runs at 60 fps while the game ticks faster; the model must step at the physics rate and be sampled to the recorded frames.
 - **Mod changes** cannot be built or tested in the agent sandbox.
 
-## Questions for you
+## Answers (2026-11-29)
+
+1. Geometry: one-time `level_objects.csv` dump at recording start. Yes.
+2. Shifted presses: re-sync later presses.
+3. First fit sessions: a new cube-only test level, to be recorded by the user.
+4. Case file schema: wait for the data before moving to v3.
+
+## Questions for you (answered above)
 
 1. Geometry: is option A (a one-time `level_objects.csv` dump) acceptable?
 2. Shifted-press replays: re-sync later presses, cap at the next safe landing, or keep strict level-end and accept conservative windows?

@@ -108,3 +108,21 @@ One row per captured frame, written by `core/recorder_state_log.hpp`. It is not 
 | `gravity` | `PlayerObject::m_gravity` for player 1 |
 | `world_x`, `world_y` | Player 1 world position |
 | `mode_p2`, `world_x_p2`, `world_y_p2` | The same for player 2. Empty in a solo run. |
+
+## `level_objects.csv`
+
+One file per session, written once at the start of a recording by the tools mod (`tools/src/recorder_geometry.hpp`, `snapshotLevelObjects`) and read by `core/level_objects.hpp`. It is the static geometry the trajectory simulator collides against: `hitboxes.csv` holds only the player and hazards, so solids were never recorded (BUGLOG A27). Sessions recorded before this file existed do not have it; every reader must treat it as optional.
+
+| Column | Meaning |
+|---|---|
+| `index` | Object-array index plus one. The same id `hitboxes.csv` gives a hazard, so the two files can be joined. Not an editor object id. |
+| `type` | `GameObjectType` number from the 2.2081 bindings |
+| `category` | `hazard`, `solid`, `modifier` or `unclassified` (`core/hitbox_model.hpp`) |
+| `status` | `ok`, or why no shape was taken: `shape_failed`, `hazard_edge` (a lethal slope edge, not a filled shape) or `polygon_too_small`. These rows are kept so an object the model cannot represent counts as unsupported, never as empty space. |
+| `vertex_count` | Number of polygon vertices. `ok` rows need at least 3. |
+| `vertices` | `x y x y ...` in level units (the object layer's coordinates). Already rotated; no separate rotation is stored. |
+
+Included: every object the per-frame hazard snapshot would consider (not decoration, not the ignored pickups, not group-disabled or no-touch at the start of the run). Moving objects, toggles and triggers are not tracked: a level that uses them must be treated as unsupported by the simulator. Not checked in game yet: that these coordinates are the same space as `world_x` and `world_y` in `states.csv`. That is the first thing to verify on a real session.
+
+The reader is strict (`parseLevelObjectsCsv`): a bad header, a repeated or non-increasing index, a vertex count that does not match, a non-finite number or an unknown category rejects the file with `line <n>: <code>`.
+

@@ -226,3 +226,11 @@
 - Tests: all portable tests built and run on Ubuntu 24.04, g++ 13.3 (`-std=c++20 -Wall -Wextra -Werror -I. -Icore -Itools/src`). New tests for A20, A13, A15 and A18 each fail on the old code except A15's model/mapping tests, which test new fields.
 - Not verified: Geode build, in-game, and the real keyboard/mouse Deadlocked sessions (not in the repo). The scale is unchanged.
 - Next: on the PC, run `dan_cli --fit 6.5 <kb session> <mouse session>` on the tip of `scale-refit`, then set the constants from its output. Not promoted to `~/main-workflow`.
+
+### 2026-11-29 — trajectory P0: `level_objects.csv` (`workflow-claude/level-objects`, from `workflow-claude/trajectory-design` at `473c442`)
+- User decisions: one-time dump; re-sync later presses; a new cube-only level for the first fit; schema v3 waits for data.
+- Built here and tested: `core/level_objects.hpp` (format, writer, strict reader, bounds, summary), `tests/test_level_objects.cpp`. Format documented in `docs/image-parser-session-format.md`.
+- Written, **not compiled**: `snapshotLevelObjects` in `tools/src/recorder_geometry.hpp` and the dump in `LiveRecorder::start` (`tools/src/recorder_live.cpp`). The sandbox has the Geode loader headers but not the generated bindings, so the mod code could not be type-checked. It reuses the calls the hazard snapshot already makes. Needs a PC build.
+- First thing to check on a real session: that the vertices are in the same space as `world_x`/`world_y` in `states.csv`.
+- Not promoted to `~/main-workflow`.
+
