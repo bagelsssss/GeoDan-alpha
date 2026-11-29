@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "status": "complete",
+  "width": 360,
+  "height": 1080,
+  "target_fps": 60,
+  "frames_written": 469,
+  "missed_capture_intervals": 1886,
+  "writer_queue_drops": 0,
+  "start_unix_ns": 1795958178376713200,
+  "end_unix_ns": 1795958218373368300,
+  "first_sequence": 0,
+  "last_sequence": 468,
+  "stop_reason": "level_restart",
+  "frames_metadata": "frames.csv",
+  "frame_storage": "mp4",
+  "video_file": "video.mp4",
+  "input_file": "inputs.csv",
+  "level_name": "test level 2",
+  "dual_mode": false,
+  "frames_directory": null
+}
