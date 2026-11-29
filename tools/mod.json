@@ -36,6 +36,12 @@
       "description": "Faded grey trail of the player's recent hitboxes.",
       "default": false
     },
+    "trajectory-preview": {
+      "type": "bool",
+      "name": "Trajectory preview",
+      "description": "Draws where the player goes if jump is held and if it is released, using hidden copies of the player (adapted from Eclipse Menu, EPL-2.0). Stays off while the level recorder is on.",
+      "default": false
+    },
     "level-recorder": {
       "type": "bool",
       "name": "Level recorder",
