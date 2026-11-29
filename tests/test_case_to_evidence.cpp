@@ -21,6 +21,7 @@ CaseFile baseCase(const std::string& verdict = "trusted") {
     CaseSection a;
     a.index = 0; a.firstFrame = 0; a.lastFrame = 299;
     a.mean = measured(80.0, 100); a.median = measured(70.0, 100); a.minimum = measured(5.0, 100); a.percentile10 = measured(20.0, 100);
+    a.histogramKnown = true; a.histogram = {0, 10, 10, 20, 30, 30, 0};   // 100 measured frames
     CaseSection b;
     b.index = 1; b.firstFrame = 300; b.lastFrame = 339;   // no hazards on screen: nothing measured
     b.noHazards = true;

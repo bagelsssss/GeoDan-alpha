@@ -48,6 +48,19 @@ inline constexpr std::array<double, 3> kCloseThresholdsPx = {5.0, 10.0, 20.0};
 // keyboard Deadlocked wobble (frames 240, 243, 245) without merging separate passes.
 inline constexpr std::size_t kEpisodeMergeFrames = 3;
 
+// Clearance histogram (schema v2 of the case file): frame counts in bins with these upper
+// edges in reference pixels, plus one open-ended last bin. A sample c goes into the bin
+// numbered by how many edges are <= c, so 5.0 is in bin 1 (the same "below" rule as the
+// close-approach thresholds). The Dan Analyzer's skill solver reads it.
+inline constexpr std::array<double, 6> kClearanceEdgesPx = {5.0, 10.0, 20.0, 40.0, 80.0, 160.0};
+inline constexpr std::size_t kClearanceBins = kClearanceEdgesPx.size() + 1;
+
+inline std::size_t clearanceBin(double clearancePx) {
+    std::size_t bin = 0;
+    while (bin < kClearanceEdgesPx.size() && clearancePx >= kClearanceEdgesPx[bin]) ++bin;
+    return bin;
+}
+
 // A section is about 5 seconds of frames (fps * 5). Close approaches are counted as
 // episodes: a run of frames below a threshold counts once, when it starts.
 struct Section {
@@ -58,6 +71,8 @@ struct Section {
     std::array<std::uint32_t, 2> playerPresses{}, playerReleases{};
     image_parser::ClearanceStatistics clearance;
     std::array<std::uint32_t, kCloseThresholdsPx.size()> closeApproaches{};
+    // Frames with a measured clearance, by bin (see kClearanceEdgesPx). Sums to clearance.meanPx.sampleCount.
+    std::array<std::uint32_t, kClearanceBins> clearanceHistogram{};
     // Frames with a player on screen, and how many of them had no hazard at all (A15).
     std::uint32_t playerFrames = 0, hazardFreeFrames = 0;
     // A stretch with the player on screen and no hazard in any of those frames has no
@@ -448,8 +463,10 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         block.pressClearanceMeanPx = press.meanPx;
     }
 
-    for (std::size_t s = 0; s < sectionCount; ++s)
+    for (std::size_t s = 0; s < sectionCount; ++s) {
         result.sections[s].clearance = image_parser::clearanceStatistics(sectionClearances[s]);
+        for (const double c : sectionClearances[s]) ++result.sections[s].clearanceHistogram[clearanceBin(c)];
+    }
 
     // Close-approach episodes per section and threshold.
     std::array<bool, kCloseThresholdsPx.size()> inside{};

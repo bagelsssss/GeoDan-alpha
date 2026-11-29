@@ -74,6 +74,14 @@ void writeSession(const fs::path& dir, bool complete, bool withInputs) {
 } // namespace
 
 int main() {
+    // clearanceBin: a value on an edge belongs to the bin above it, like the close-approach thresholds.
+    assert(ii_analyzer::clearanceBin(0.0) == 0 && ii_analyzer::clearanceBin(4.999) == 0);
+    assert(ii_analyzer::clearanceBin(5.0) == 1 && ii_analyzer::clearanceBin(9.99) == 1);
+    assert(ii_analyzer::clearanceBin(10.0) == 2 && ii_analyzer::clearanceBin(20.0) == 3);
+    assert(ii_analyzer::clearanceBin(40.0) == 4 && ii_analyzer::clearanceBin(80.0) == 5);
+    assert(ii_analyzer::clearanceBin(159.9) == 5 && ii_analyzer::clearanceBin(160.0) == 6);
+    assert(ii_analyzer::clearanceBin(5000.0) == 6);
+    assert(ii_analyzer::kClearanceBins == 7);
     const fs::path root = fs::path(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp")
         / "geodan_ii_analyzer_test";
     std::error_code ec;
@@ -113,6 +121,10 @@ int main() {
     // Clearance is 3 px from frame 100 on: one close-approach episode per threshold.
     for (const auto count : good->sections[0].closeApproaches) assert(count == 1);
     assert(std::abs(good->sections[0].clearance.meanPx.value - 3.0) < 1e-9);
+    // The histogram: every frame has clearance 3.0 px, so all of them are in bin 0.
+    assert(good->sections[0].clearanceHistogram[0] == good->sections[0].clearance.meanPx.sampleCount);
+    for (std::size_t bin = 1; bin < good->sections[0].clearanceHistogram.size(); ++bin)
+        assert(good->sections[0].clearanceHistogram[bin] == 0);
 
     // Dual mode: player 2 presses and releases are counted separately.
     const std::uint64_t frameNsMain = 1'000'000'000ull / 60;

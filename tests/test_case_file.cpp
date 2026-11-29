@@ -108,6 +108,7 @@ int main() {
         CaseFile c = built;
         c.sections[0].mean = c.sections[0].median = c.sections[0].minimum = c.sections[0].percentile10 = {};
         c.sections[0].closeApproaches = {};
+        c.sections[0].histogram = {};
         c.closeApproaches = {};
         for (std::size_t i = 1; i < c.sections.size(); ++i)
             for (std::size_t t = 0; t < c.closeApproaches.size(); ++t) c.closeApproaches[t] += c.sections[i].closeApproaches[t];
@@ -128,10 +129,43 @@ int main() {
         assert(!parseCaseFile(caseFileJson(c), error) && error == "no_hazards_with_clearance");
     }
 
+    // Schema v2: the clearance histogram. The test session has one clearance, 3.0 px, on every
+    // frame, so every frame is in bin 0; the bins add up to the measured samples.
+    {
+        for (const auto& sec : built.sections) {
+            assert(sec.histogramKnown);
+            std::uint32_t counted = 0;
+            for (const auto n : sec.histogram) counted += n;
+            assert(counted == sec.mean.samples);
+            assert(sec.histogram[0] == counted);
+        }
+        assert(text.find("\"histogram\": [") != std::string::npos);
+        assert(back->sections[0].histogramKnown && back->sections[0].histogram == built.sections[0].histogram);
+
+        // A version 1 file has no histogram and still reads.
+        CaseFile v1 = built;
+        v1.schemaVersion = 1;
+        const auto v1Text = caseFileJson(v1);
+        assert(v1Text.find("histogram") == std::string::npos);
+        const auto old = parseCaseFile(v1Text, error);
+        assert(old && old->schemaVersion == 1 && !old->sections[0].histogramKnown);
+
+        // Corruptions are each rejected for their own reason.
+        const std::string good = "\"histogram\": " + std::string(text.substr(text.find("\"histogram\": ") + 13,
+                                  text.find(']', text.find("\"histogram\": ")) - text.find("\"histogram\": ") - 12));
+        assert(text.find(good) != std::string::npos);
+        assert(rejects(replaceOnce(text, good, "\"histogram\": [0, 0, 0, 0, 0, 0, 0]"), "histogram_does_not_match_samples"));
+        assert(rejects(replaceOnce(text, good, "\"histogram\": [1, 2]"), "bad_histogram"));
+        assert(rejects(replaceOnce(text, good, "\"x\": 0"), "bad_histogram"));
+        assert(rejects(replaceOnce(v1Text, "\"percentile10\": ", "\"histogram\": [0, 0, 0, 0, 0, 0, 0], \"percentile10\": "),
+                       "histogram_in_old_schema"));
+    }
+
     // A metric that is not measured is null, and a measured value survives exactly.
     {
         CaseFile c = built;
         c.sections[0].mean = {};                  // status "missing"
+        c.sections[0].histogram = {};             // no measured frames, so no counted frames
         const auto t = caseFileJson(c);
         assert(t.find("\"mean\": {\"status\": \"missing\", \"samples\": 0, \"value\": null}") != std::string::npos);
         const auto parsed = parseCaseFile(t, error);
@@ -163,7 +197,7 @@ int main() {
     // Validation: each corruption is rejected for its own reason.
     assert(rejects("not json", "json_bad_literal_at_0"));
     assert(rejects("[1]", "not_an_object"));
-    assert(rejects(replaceOnce(text, "\"schema_version\": 1", "\"schema_version\": 2"), "unsupported_schema_version"));
+    assert(rejects(replaceOnce(text, "\"schema_version\": 2", "\"schema_version\": 3"), "unsupported_schema_version"));
     assert(rejects(replaceOnce(text, "geodan_case_file", "other"), "wrong_kind"));
     assert(rejects(replaceOnce(text, "\"level\": \"trusted\"", "\"level\": \"great\""), "bad_verdict_level"));
     assert(rejects(replaceOnce(text, "\"level\": \"trusted\"", "\"level\": \"rejected\""), "verdict_contradicts_findings"));
