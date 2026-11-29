@@ -23,8 +23,9 @@ Leave 15 blocks of empty ground between sections so each one starts from a settl
 | 6 | Speed 2x | A speed portal to 2x, then sections 2 and 3 again (shorter: 40 blocks of open ground, then a 1-high and a 2-high step), then a wall | The same fit at a second speed. |
 | 7 | Speed 3x | The same again at 3x | A third speed. |
 | 8 | Speed 0.7x | The same again at 0.7x | A fourth speed. |
+| 9 | Speed 4x | The same again at 4x | A fifth speed, the fastest. |
 
-The speeds in the old repo were 251, 312, 387, 468 and 576 units per second. They are not yet verified in this repo; the first thing P1 will do is check them against section 1 and each speed section.
+The speeds in the old repo were 251 (0.7x), 312 (1x), 387 (2x), 468 (3x) and 576 (4x) units per second. They are not yet verified in this repo; the first thing P1 will do is check them against section 1 and each speed section.
 
 ## Inputs (what you do while recording)
 - Section 1: no input.
