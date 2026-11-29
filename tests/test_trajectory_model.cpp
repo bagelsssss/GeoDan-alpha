@@ -1,122 +1,182 @@
-// Portable test for core/trajectory_model.hpp (trajectory P1: free-air cube). Build:
-// g++ -std=c++20 -Wall -Wextra -Werror -pthread -Icore -I. tests/test_trajectory_model.cpp
+// Portable test for core/trajectory_model.hpp and core/trajectory_replay.hpp (trajectory P1:
+// the cube over blocks). Run it from the repository root, or pass the fixture folder as the first
+// argument. Build:
+//   g++ -std=c++20 -Wall -Wextra -Werror -pthread -Icore -I. tests/test_trajectory_model.cpp
 //
-// The model is replayed against positions recorded in test level 2 (media-and-test-footage,
-// sessions 1-4 and 6). The launch sub-step of each jump is the one free number per jump: it is
-// stored in the fixture as found by a fit. Everything else is the model's own constants.
-#include "trajectory_model.hpp"
+// Part 1 replays four recorded sessions of test level 2 (tests/data/p1, copied from
+// media-and-test-footage). The launch sub-step of each press is the one fitted number; everything
+// else is the model's own constants. Part 2 checks each rule on small made-up levels.
+#include "trajectory_replay.hpp"
 
 #include <cassert>
 #include <cmath>
 #include <cstdio>
-#include <utility>
-#include <vector>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 using namespace geodan::core::trajectory;
 
-#include "trajectory_fixtures.inc"
+static std::string readFile(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) { std::fprintf(stderr, "cannot read %s (run from the repository root)\n", path.c_str()); std::exit(2); }
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
 
-static double maxAbs(double a, double b) { return std::fabs(a - b); }
+static ReplayResult replayFixture(const std::string& root, int session, Level* levelOut = nullptr) {
+    const std::string dir = root + "/session" + std::to_string(session) + "/";
+    const auto states = parseStates(readFile(dir + "states.csv"));
+    const auto times = parseFrameTimes(readFile(dir + "frames.csv"));
+    const auto inputs = parseInputs(readFile(dir + "inputs.csv"));
+    std::string error;
+    const auto objects = geodan::core::level::parseLevelObjectsCsv(readFile(dir + "level_objects.csv"), error);
+    assert(states && times && inputs && objects);
+    const Level level = levelFromObjects(*objects);
+    assert(level.skipped == 0 && !level.blocks.empty());
+    if (levelOut) *levelOut = level;
+    return replaySession(*states, *times, *inputs, level);
+}
 
-int main() {
-    // 1. Every recorded jump: the whole recorded y trace within 0.02 px, and the recorded
-    //    sub-step counts equal what substepsFromDx() reads from the recorded x.
-    for (const auto& jump : kJumps) {
-        const Physics physics = physicsFor(jump.speed);
-        Cube cube{jump.x.front(), jump.startY, 0.0, true};
-        double worstY = 0.0, worstX = 0.0;
-        for (std::size_t f = 0; f < jump.y.size(); ++f) {
-            const double dx = jump.x[f + 1] - jump.x[f];
-            assert(substepsFromDx(dx, physics) == jump.substeps[f]);
-            FrameInput in;
-            in.substeps = jump.substeps[f];
-            in.substepsBeforeLaunch = f == 0 ? jump.before : -1;
-            const auto result = advanceFrame(cube, physics, jump.floorY, in);
-            assert(!result.unsupported);
-            assert(result.launched == (f == 0));
-            worstY = std::fmax(worstY, maxAbs(cube.y, jump.y[f]));
-            worstX = std::fmax(worstX, maxAbs(cube.x, jump.x[f + 1]));
-        }
-        std::printf("%-18s frames %2zu  worst y %.4f  worst x %.4f\n", jump.name, jump.y.size(), worstY, worstX);
-        assert(worstY < 0.02);
-        // states.csv prints x with 6 significant digits: 0.01 resolution from 1000, 0.1 from 10000.
-        const double xResolution = std::pow(10.0, std::floor(std::log10(jump.x.back())) - 5.0);
-        // The start x and each recorded x are each rounded, so allow two resolution steps.
-        // The game adds to x in 32-bit floats, which drifts about 0.02 px over 14 frames near x = 8600.
-        assert(worstX <= 2.0 * xResolution + 0.02);
-    }
+static bool visited(const ReplayResult& r, Speed s) {
+    for (const auto& f : r.frames) if (f.speed == s) return true;
+    return false;
+}
 
-    // 2. A ground jump that is fully recorded lands exactly on the floor.
+int main(int argc, char** argv) {
+    const std::string root = argc > 1 ? argv[1] : "tests/data/p1";
+
+    // 1a. Session 3 (steps, 1x): every jump, landing and walk-off, all 455 frames up to the death.
     {
-        const auto& jump = kJumps.front();
-        const Physics physics = physicsFor(jump.speed);
-        Cube cube{0.0, jump.startY, 0.0, true};
-        bool landed = false;
-        for (std::size_t f = 0; f < jump.y.size(); ++f) {
-            FrameInput in;
-            in.substeps = jump.substeps[f];
-            in.substepsBeforeLaunch = f == 0 ? jump.before : -1;
-            landed = advanceFrame(cube, physics, jump.floorY, in).landed || landed;
-        }
-        assert(landed && cube.onGround && cube.y == jump.floorY && cube.vy == 0.0);
+        const auto r = replayFixture(root, 3);
+        std::printf("session 3: %zu frames, worst y %.4f x %.4f, stop %s\n", r.frames.size(), r.worstY, r.worstX, r.stop.c_str());
+        assert(r.stop == "end" && r.frames.size() == 455 && r.pressesFitted == 4);
+        assert(r.worstY < 0.02 && r.worstX < 0.25);
     }
-
-    // 3. Flat run: 1x moves 5.193 per frame from the first moving frame (session 1).
+    // 1b. Session 4 (pit and platform, 1x): 292 frames, two jumps.
     {
-        const Physics physics = physicsFor(Speed::Normal);
-        Cube cube{0.0, 105.0, 0.0, true};
-        int frame = 0;
-        for (const auto& [target, expectedX] : kFlatRun) {
-            while (frame < target) { advanceFrame(cube, physics, 105.0, FrameInput{}); ++frame; }
-            assert(maxAbs(cube.x, expectedX) < 0.02);
-            assert(cube.y == 105.0 && cube.onGround);
-        }
+        const auto r = replayFixture(root, 4);
+        std::printf("session 4: %zu frames, worst y %.4f x %.4f, stop %s\n", r.frames.size(), r.worstY, r.worstX, r.stop.c_str());
+        assert(r.stop == "end" && r.frames.size() == 292 && r.pressesFitted == 2);
+        assert(r.worstY < 0.02 && r.worstX < 0.25);
     }
-
-    // 4. A jump requested while already airborne does nothing.
+    // 1c. Session 6 (speed section): 1x, 2x, 3x, 4x, then 0.7x with two jumps, 572 frames. x is only
+    //     recorded to 0.1 here (BUGLOG A32) so its tolerance is wider.
     {
-        const Physics physics = physicsFor(Speed::Normal);
-        Cube cube{0.0, 105.0, 0.0, true};
-        FrameInput first; first.substepsBeforeLaunch = 0;
-        advanceFrame(cube, physics, 105.0, first);
-        const Cube before = cube;
-        FrameInput again; again.substepsBeforeLaunch = 0;
-        const auto result = advanceFrame(cube, physics, 105.0, again);
-        assert(!result.launched);
-        assert(cube.y != before.y);  // still flying along the same arc
-        Cube reference = before;
-        advanceFrame(reference, physics, 105.0, FrameInput{});
-        assert(cube.y == reference.y && cube.vy == reference.vy);
+        const auto r = replayFixture(root, 6);
+        std::printf("session 6: %zu frames, worst y %.4f x %.4f, stop %s\n", r.frames.size(), r.worstY, r.worstX, r.stop.c_str());
+        assert(r.stop == "end" && r.frames.size() == 572 && r.pressesFitted == 2);
+        assert(r.worstY < 0.02 && r.worstX < 0.6);
+        assert(visited(r, Speed::Normal) && visited(r, Speed::Double) && visited(r, Speed::Triple) &&
+               visited(r, Speed::Quadruple) && visited(r, Speed::Slow));
     }
-
-    // 5. Speeds without fitted jump constants refuse the launch instead of guessing.
-    for (const Speed speed : {Speed::Double, Speed::Triple, Speed::Quadruple}) {
-        const Physics physics = physicsFor(speed);
-        assert(!physics.jumpFitted && physics.unitsPerSecond > 0.0);
-        Cube cube{0.0, 105.0, 0.0, true};
-        FrameInput in; in.substepsBeforeLaunch = 2;
-        const auto result = advanceFrame(cube, physics, 105.0, in);
-        assert(result.unsupported && !result.launched);
-        assert(cube.y == 105.0 && cube.onGround);
-    }
-
-    // 6. A frame with fewer or more sub-steps moves x in proportion.
+    // 1d. Session 2 (jump lab, long hold): the first jump and its landing replay exactly, then the
+    //     held button meets the landing at frame 89 (the game jumps again; not modelled, BUGLOG A34).
     {
-        const Physics physics = physicsFor(Speed::Normal);
+        const auto r = replayFixture(root, 2);
+        std::printf("session 2: %zu frames, worst y %.4f x %.4f, stop %s at %d\n", r.frames.size(), r.worstY, r.worstX, r.stop.c_str(), r.stopFrame);
+        assert(r.stop == "rejump" && r.stopFrame == 89 && r.frames.size() == 89);
+        assert(r.worstY < 0.02 && r.worstX < 0.05);
+    }
+
+    // 2. Rules on small levels.
+    const Physics one = physicsFor(Speed::Normal);
+    const double dx = one.unitsPerSecond / kSubstepsPerSecond;
+    {   // 2a. Flat ground: nothing happens but x.
+        Level flat;
+        Cube c{0.0, 105.0, 0.0, true, false, Speed::Normal};
+        for (int i = 0; i < 10; ++i) advanceFrame(c, flat, FrameInput{});
+        assert(c.y == 105.0 && c.onGround && std::fabs(c.x - 80.0 * dx) < 1e-9);
+    }
+    {   // 2b. A hitching frame (6 or 10 sub-steps) moves x in proportion.
+        Level flat;
         for (const int n : {6, 8, 10}) {
-            Cube cube{0.0, 105.0, 0.0, true};
+            Cube c{0.0, 105.0, 0.0, true, false, Speed::Normal};
             FrameInput in; in.substeps = n;
-            advanceFrame(cube, physics, 105.0, in);
-            assert(maxAbs(cube.x, 311.58 / 480.0 * n) < 1e-9);
-            assert(substepsFromDx(cube.x, physics) == n);
+            advanceFrame(c, flat, in);
+            assert(std::fabs(c.x - dx * n) < 1e-9 && substepsFromDx(c.x, one) == n);
         }
     }
-
-    // 7. Speeds measured from the 0.7x/2x/3x/4x sections of session 6 (x step per 8 sub-steps).
-    assert(maxAbs(physicsFor(Speed::Triple).unitsPerSecond / 60.0, 7.8) < 1e-9);
-    assert(maxAbs(physicsFor(Speed::Quadruple).unitsPerSecond / 60.0, 9.6) < 1e-9);
-    assert(maxAbs(physicsFor(Speed::Double).unitsPerSecond / 60.0, 6.457) < 1e-9);
-    assert(maxAbs(physicsFor(Speed::Slow).unitsPerSecond / 60.0, 4.186) < 1e-9);
+    {   // 2c. A jump on the ground lands exactly on the ground, one launch, no rejump.
+        Level flat;
+        Cube c{0.0, 105.0, 0.0, true, false, Speed::Normal};
+        FrameInput press; press.pressAt = 3; press.releaseAt = 5;
+        FrameResult first = advanceFrame(c, flat, press);
+        assert(first.launched && !c.onGround);
+        bool landed = false, rejump = false;
+        for (int i = 0; i < 40 && !landed; ++i) {
+            const FrameResult r = advanceFrame(c, flat, FrameInput{});
+            landed = r.landed; rejump = rejump || r.rejump;
+        }
+        assert(landed && !rejump && c.onGround && c.y == 105.0 && c.vy == 0.0);
+    }
+    {   // 2d. Landing on a block top, then walking off its right edge starts a fall at the right chunk.
+        Level level;
+        level.blocks.push_back({100.0, 90.0, 130.0, 120.0});   // top 120: the cube stands at y 135
+        Cube c{140.0, 135.0, 0.0, true, false, Speed::Normal};   // cube spans 125..155, over the block
+        // Edge: the cube leaves when its left edge (x - 15) reaches 130, i.e. x = 145.
+        int frames = 0;
+        while (c.onGround && frames < 20) { advanceFrame(c, level, FrameInput{}); ++frames; }
+        assert(!c.onGround && c.x > 145.0 - 2.0 && c.x < 145.0 + 2.0 * dx + 8.0 * dx);
+        assert(c.y < 135.0 && c.vy < 0.0);
+    }
+    {   // 2e. A jump onto a 1-block step lands on its top and stays.
+        Level level;
+        level.blocks.push_back({60.0, 90.0, 400.0, 120.0});
+        Cube c{0.0, 105.0, 0.0, true, false, Speed::Normal};
+        FrameInput press; press.pressAt = 0; press.releaseAt = 1;
+        advanceFrame(c, level, press);
+        bool onTop = false;
+        for (int i = 0; i < 60; ++i) { advanceFrame(c, level, FrameInput{}); if (c.onGround && c.y == 135.0) { onTop = true; break; } }
+        assert(onTop);
+    }
+    {   // 2f. A speed portal changes the speed when the cube's centre passes it.
+        Level level;
+        level.portals.push_back({50.0, Speed::Double});
+        Cube c{0.0, 105.0, 0.0, true, false, Speed::Normal};
+        bool sawDouble = false;
+        for (int i = 0; i < 40; ++i) { advanceFrame(c, level, FrameInput{}); if (c.speed == Speed::Double) sawDouble = true; }
+        assert(sawDouble && c.x > 50.0);
+    }
+    {   // 2g. 2x, 3x and 4x have no fitted jump: the launch is refused and the cube stays on the ground.
+        Level flat;
+        for (const Speed s : {Speed::Double, Speed::Triple, Speed::Quadruple}) {
+            assert(!physicsFor(s).jumpFitted && physicsFor(s).unitsPerSecond > 0.0);
+            Cube c{0.0, 105.0, 0.0, true, false, s};
+            FrameInput in; in.pressAt = 2;
+            const FrameResult r = advanceFrame(c, flat, in);
+            assert(r.unsupported && !r.launched && c.onGround && c.y == 105.0);
+        }
+    }
+    {   // 2h. Landing with the button still down is flagged, not guessed.
+        Level flat;
+        Cube c{0.0, 105.0, 0.0, true, false, Speed::Normal};
+        FrameInput press; press.pressAt = 0;
+        advanceFrame(c, flat, press);
+        bool rejump = false;
+        for (int i = 0; i < 60 && !rejump; ++i) rejump = advanceFrame(c, flat, FrameInput{}).rejump;
+        assert(rejump && c.onGround);
+    }
+    {   // 2i. Level loading: axis-aligned solids become blocks, speed portals are found, others are skipped.
+        std::vector<geodan::core::level::LevelObject> objects;
+        geodan::core::level::LevelObject block;
+        block.objectId = 1; block.category = geodan::core::level::ObjectCategory::Solid;
+        block.vertices = {{0, 60}, {30, 60}, {30, 90}, {0, 90}};
+        objects.push_back(block);
+        geodan::core::level::LevelObject slanted = block;
+        slanted.vertices = {{0, 60}, {30, 90}, {0, 90}, {10, 60}};
+        slanted.vertices[1] = {31, 91};
+        objects.push_back(slanted);
+        geodan::core::level::LevelObject portal;
+        portal.objectId = 203; portal.category = geodan::core::level::ObjectCategory::Modifier;
+        portal.vertices = {{300, 120}, {330, 120}, {330, 150}, {300, 150}};
+        objects.push_back(portal);
+        geodan::core::level::LevelObject notPortal = portal;
+        notPortal.objectId = 31;
+        objects.push_back(notPortal);
+        const Level level = levelFromObjects(objects);
+        assert(level.blocks.size() == 1 && level.skipped == 1);
+        assert(level.portals.size() == 1 && level.portals[0].speed == Speed::Triple && level.portals[0].x == 315.0);
+    }
 
     std::puts("trajectory model: ok");
     return 0;

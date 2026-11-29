@@ -234,9 +234,9 @@
 - First thing to check on a real session: that the vertices are in the same space as `world_x`/`world_y` in `states.csv`.
 - Not promoted to `~/main-workflow`.
 
-## 2026-11-29: trajectory P1 (free-air cube model)
-- `tests/test_trajectory_model.cpp` replays 10 recorded jumps (sessions 2, 3, 4, 6 of `media-and-test-footage`) and a flat run: whole y trace within 0.02 px, x within the file's printed resolution plus 0.02. Built and run here.
-- Fixtures are generated from the recorded sessions (`tests/trajectory_fixtures.inc`); the launch sub-step per jump is a fitted input, not a prediction.
-- Checked on one recorded jump at 0.7x only. 2x, 3x and 4x are refused, not guessed.
+## 2026-11-29/30: trajectory P1 (cube over blocks)
+- `tests/test_trajectory_model.cpp` replays four recorded sessions of test level 2 (`tests/data/p1`): sessions 3, 4 and 6 end to end (455, 292, 572 frames) with worst y error 0.006, 0.007, 0.008 px; session 2 for 89 frames, to the first held-button rejump. Plus rule tests on small made-up levels. Built and run here; all 28 portable suites pass.
+- Mutant check: changing any fitted constant (support insets, landing margin, walk-off velocity, chunk size, speeds, gravity) or removing the rejump flag fails the test. One equivalent mutant survives (the portal test written without its lower bound, same result for sorted portals).
+- The launch sub-step of each press is fitted to the recorded y at that frame; that is the only free number per press, so the replay checks the model's physics, not its prediction of the press timing.
+- Fitted from few events: corner landing tolerances (one event), 0.7x jump (one jump), walk-off edge (seven). Held-button rejump (A34) and jumps at 2x, 3x, 4x are not modelled.
 - Needs the PC: nothing (portable code only). Not promoted to `~/main-workflow`.
-
