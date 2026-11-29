@@ -242,6 +242,37 @@ int main() {
         assert(rejects(caseFileJson(c), "rejected_case_has_sections"));
     }
 
+    // loadCaseInput: a saved case file stands in for the session folder.
+    {
+        const fs::path saved = root / "saved_case.json";
+        { std::ofstream out(saved, std::ios::binary); out << text; }
+        const auto loaded = loadCaseInput(saved);
+        assert(loaded.levelName == built.levelName && loaded.verdict == built.verdict);
+        assert(loaded.sections.size() == built.sections.size() && loaded.sections[0].histogram == built.sections[0].histogram);
+
+        // A version 1 file loads too, without histograms.
+        CaseFile v1 = built;
+        v1.schemaVersion = 1;
+        const fs::path savedV1 = root / "saved_case_v1.json";
+        { std::ofstream out(savedV1, std::ios::binary); out << caseFileJson(v1); }
+        const auto loadedV1 = loadCaseInput(savedV1);
+        assert(loadedV1.schemaVersion == 1 && !loadedV1.sections[0].histogramKnown);
+
+        // Unreadable content is a rejected case that says why; a missing .json file goes to the
+        // session reader, which also rejects it.
+        const fs::path broken = root / "broken_case.json";
+        { std::ofstream out(broken, std::ios::binary); out << "{ not json"; }
+        const auto bad = loadCaseInput(broken);
+        assert(bad.verdict == "rejected" && bad.findings.size() == 1 && bad.findings[0].code == "bad_case_file");
+        assert(bad.findings[0].detail.rfind("json_", 0) == 0);
+        const auto missing = loadCaseInput(root / "does_not_exist.json");
+        assert(missing.verdict == "rejected");
+
+        // A session folder still works as before.
+        const auto folder = loadCaseInput(root / "good");
+        assert(folder.levelName == built.levelName);
+    }
+
     std::puts("Case file tests passed");
     return 0;
 }

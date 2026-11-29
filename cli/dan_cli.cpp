@@ -1,6 +1,7 @@
 // Scores recorded sessions: case file -> skill -> Dan through the anchor curve (core/dan_scorer.hpp).
-//   dan_cli <session>[:video frames] [<session>[:video frames] ...]
-// Whole-level runs of the Robtop anchor levels (docs/dan-analyzer-design.md) build the curve;
+//   dan_cli <session folder>[:video frames] | <case file .json> ...
+// A saved case file (case_file_cli output) can be used instead of the session folder, so the
+// raw recording can be deleted once its case file is kept. Whole-level runs of the Robtop anchor levels (docs/dan-analyzer-design.md) build the curve;
 // include them in the same call as the levels to score. Presses are not an input (A22).
 // Output: one line per run (level, verdict, judge, skill, Dan, label, flags), one line per
 // level (whole runs only: mean skill, Dan, spread between runs), and, with three or more
@@ -14,7 +15,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    if (argc < 2) { std::fprintf(stderr, "usage: dan_cli <session>[:video frames] ...\n"); return 1; }
+    if (argc < 2) { std::fprintf(stderr, "usage: dan_cli <session folder>[:video frames] | <case file .json> ...\n"); return 1; }
     using namespace geodan::core;
     std::vector<casefile::CaseFile> cases;
     for (int i = 1; i < argc; ++i) {
@@ -26,7 +27,7 @@ int main(int argc, char** argv) {
             options.videoFrames = std::strtoull(arg.c_str() + colon + 1, nullptr, 10);
             arg.resize(colon);
         }
-        cases.push_back(casefile::buildCaseFile(arg, options));
+        cases.push_back(casefile::loadCaseInput(arg, options));
     }
 
     const auto report = dan_score::scoreRuns(cases);
