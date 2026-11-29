@@ -295,6 +295,34 @@ int main() {
     auto noInputs = ii_analyzer::analyzeSession(root / "noinputs", error);
     assert(noInputs && noInputs->pressCount == 0);
 
+    // A21: a hazard touching the player on the first valid frame (the spawn spike) is ignored
+    // for the whole run. A hazard that first touches the player later is not ignored.
+    {
+        writeSession(root / "spawn", true, false);
+        std::ofstream g(root / "spawn" / "hitboxes.csv");
+        g << "sequence,phase,geometry_status,entity_type,entity_id,left,top,right,bottom\n";
+        for (int i = 0; i < 200; ++i) {
+            const bool hasPlayer = i >= 100;
+            g << i << ",active_gameplay," << (hasPlayer ? "valid" : "unsupported") << ",frame,,,,,\n";
+            if (!hasPlayer) continue;
+            g << i << ",active_gameplay,valid,player,1,0,0,10,10\n";
+            g << i << ",active_gameplay,valid,hazard,2,13,0,20,10\n";      // clearance 3 throughout
+            // Hazard 3 overlaps the player on the first valid frame, then scrolls away.
+            if (i == 100) g << i << ",active_gameplay,valid,hazard,3,5,0,15,10\n";
+            else g << i << ",active_gameplay,valid,hazard,3,40,0,50,10\n";
+            // Hazard 4 first touches the player on frame 150: a real close approach.
+            if (i == 150) g << i << ",active_gameplay,valid,hazard,4,5,0,15,10\n";
+        }
+    }
+    auto spawn = ii_analyzer::analyzeSession(root / "spawn", error);
+    assert(spawn && error.empty());
+    assert(spawn->ignoredSpawnHazardIds.size() == 1 && spawn->ignoredSpawnHazardIds[0] == 3);
+    // Frame 100 (hazard 3 ignored) has clearance 3, not 0; frame 150 (hazard 4) has clearance 0.
+    assert(std::abs(spawn->clearance.minimumPx.value - 0.0) < 1e-9);
+    assert(spawn->sections[0].closeApproaches[0] == 1);   // only the frame-150 episode, not frame 100
+    // The ordinary session has nothing to ignore.
+    assert(good->ignoredSpawnHazardIds.empty());
+
     fs::remove_all(root, ec);
     std::puts("I/I Analyzer v2 tests passed");
     return 0;

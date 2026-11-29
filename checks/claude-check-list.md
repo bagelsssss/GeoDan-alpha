@@ -210,3 +210,12 @@
 - Decision (user): the simulator is a submod, not part of the tools mod. A robot that plays the level in place of human input. Trajectory prediction goes inside the simulator submod. It is not built yet.
 - Naming (user): "Input/Image Analyzer" (I/I Analyzer) in the UI and docs. Code names are not changed in this docs-only pass.
 - Docs-only update on `workflow-claude/roadmap-update`, created from `workflow-claude/master`. No code, build or test changes.
+
+### 2026-11-29 — A21: ignore the spawn spike (`workflow-claude/spawn-spike`, from `workflow-claude/ranges` at `ce873a0`)
+- User decision (2026-11-29): the spike overlapping the player at spawn is a level cheat check. Ignore it completely in the I/I Analyzer.
+- Change: `core/input_image_analyzer.hpp`. New `ii_analyzer::spawnOverlapHazardIds` and `Result::ignoredSpawnHazardIds`. A hazard that touches or overlaps a player on the first valid frame is excluded, by entity id, from clearance, blocks, sections and close-approach episodes for the whole run. Entity ids are object-array index + 1, stable for the session.
+- Deviation from the instruction as worded ("the first spike at 0/0"): the analyzer sees only screen rectangles, not world coordinates, so the spike is found by touching the player on the first valid frame, not by its position.
+- Tests (g++ -std=c++20 -Wall -Wextra -Werror, Ubuntu sandbox): all 26 `tests/test_*.cpp` PASS, including the new cases in `test_input_image_analyzer.cpp`. A mutant with the exclusion disabled fails the new assertion. `cli/dan_cli.cpp` and `cli/case_file_cli.cpp` build.
+- Not run: any real session. The sandbox has none, so which hazard is picked on `kb`, `mouse`, `e` and `f`, and the new scores, are unchecked. Run `dan_cli` on them and compare with A18 (keyboard 10.57, mouse 8.93).
+- Risk: a level whose recording starts mid-run could have a real hazard touching the player on the first valid frame; none is known.
+- Not promoted. `workflow-claude/master` not changed.

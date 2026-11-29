@@ -78,10 +78,37 @@ struct Result {
     // touches.csv. motionKnown is false when states.csv is missing or has no height column.
     bool motionKnown = false;
     std::array<motion::PlayerMotion, 2> motion;
+    // A21: hazards that touch the player on the first valid frame. In a completed run no
+    // lethal hazard can do that, so it is the spawn spike (the level's cheat check). Their
+    // entity ids (object-array index + 1, stable for the session) are ignored for the whole run.
+    std::vector<std::uint64_t> ignoredSpawnHazardIds;
     image_parser::ClearanceStatistics clearance;
     std::vector<Block> blocks;
     std::vector<Section> sections;
 };
+
+// Hazard ids that touch or overlap a player on the first valid frame with a player and a
+// hazard set. Only the first such frame is looked at; it never ignores a hazard that first
+// meets the player later.
+inline std::vector<std::uint64_t> spawnOverlapHazardIds(
+        const std::vector<const image_parser::GeometryFrame*>& frames, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& g = *frames[i];
+        if (g.status == image_parser::GeometryStatus::Unsupported) continue;
+        std::vector<const image_parser::Rect*> players;
+        for (const auto& e : g.entities)
+            if (e.kind == image_parser::EntityKind::Player) players.push_back(&e.bounds);
+        if (players.empty()) continue;
+        std::vector<std::uint64_t> ids;
+        for (const auto& e : g.entities) {
+            if (e.kind != image_parser::EntityKind::Hazard) continue;
+            for (const auto* p : players)
+                if (image_parser::rectangleClearance(*p, e.bounds) <= 0.0) { ids.push_back(e.id); break; }
+        }
+        return ids;
+    }
+    return {};
+}
 
 inline bool readText(const std::filesystem::path& path, std::string& out) {
     std::ifstream in(path, std::ios::binary);
@@ -284,6 +311,12 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
     result.endScreenFrames = frames->size() - active;
     std::vector<std::optional<double>> frameClearance(frames->size());
     std::vector<double> allClearances;
+    // A21: the spike under the player at spawn is not a hazard to the run; ignore it throughout.
+    result.ignoredSpawnHazardIds = spawnOverlapHazardIds(byIndex, active);
+    const auto ignoredSpawnHazard = [&](std::uint64_t id) {
+        return std::find(result.ignoredSpawnHazardIds.begin(), result.ignoredSpawnHazardIds.end(), id)
+               != result.ignoredSpawnHazardIds.end();
+    };
     for (std::size_t i = 0; i < active; ++i) {
         const auto& g = *byIndex[i];
         if (g.status == image_parser::GeometryStatus::Unsupported) { ++result.unsupportedFrames; continue; }
@@ -291,7 +324,8 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         std::vector<const image_parser::Rect*> players, hazards;
         for (const auto& e : g.entities) {
             if (e.kind == image_parser::EntityKind::Player) players.push_back(&e.bounds);
-            if (e.kind == image_parser::EntityKind::Hazard) hazards.push_back(&e.bounds);
+            if (e.kind == image_parser::EntityKind::Hazard && !ignoredSpawnHazard(e.id))
+                hazards.push_back(&e.bounds);
         }
         if (players.empty() || hazards.empty()) continue;
         double closest = std::numeric_limits<double>::infinity();
