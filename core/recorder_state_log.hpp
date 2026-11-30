@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <iomanip>
 #include <map>
 #include <sstream>
 #include <string>
@@ -63,17 +64,25 @@ struct StateSample {
     double worldX2 = 0.0, worldY2 = 0.0;
 };
 
+// Position text with 9 significant digits: enough to read a 32-bit float back exactly (BUGLOG
+// A32). The default stream precision is 6 digits, which is 0.1 units from x = 10000.
+inline std::string positionText(double value) {
+    std::ostringstream out;
+    out << std::setprecision(9) << value;
+    return out.str();
+}
+
 // CSV text: header, then one row per sample. Columns: sequence, mode, upside_down,
 // gravity, world_x, world_y, mode_p2, world_x_p2, world_y_p2. The player 2 columns
-// are empty when the sample has no player 2.
+// are empty when the sample has no player 2. Positions are written with 9 significant digits.
 inline std::string stateCsv(const std::vector<StateSample>& samples) {
     std::ostringstream out;
     out << "sequence,mode,upside_down,gravity,world_x,world_y,mode_p2,world_x_p2,world_y_p2\n";
     for (const auto& s : samples) {
         out << s.sequence << ',' << modeName(s.mode) << ',' << (s.upsideDown ? 1 : 0) << ','
-            << s.gravity << ',' << s.worldX << ',' << s.worldY << ',';
+            << s.gravity << ',' << positionText(s.worldX) << ',' << positionText(s.worldY) << ',';
         if (s.hasPlayer2)
-            out << modeName(s.mode2) << ',' << s.worldX2 << ',' << s.worldY2;
+            out << modeName(s.mode2) << ',' << positionText(s.worldX2) << ',' << positionText(s.worldY2);
         else
             out << ",,";
         out << '\n';
