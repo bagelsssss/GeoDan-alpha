@@ -25,7 +25,7 @@ The Analyzer validates evidence and assigns a score on the 0.00–50.00 scale on
 | Swag-route evidence | Modelled; confirmed easier-route bypass aggregation implemented |
 | Easier-route effect | Only confirmed easier completed alternatives are counted |
 | Harder-route effect | Harder alternatives do not increase difficulty |
-| Case file (I/I Analyzer to Analyzer) | Implemented: `core/case_file.hpp`, schema `schemas/case-file-v2.schema.json` (v1 still reads), CLI `cli/case_file_cli.cpp` |
+| Case file (I/I Analyzer to Analyzer) | Implemented: `core/case_file.hpp`, schema `schemas/case-file-v3.schema.json` (v1 and v2 still read), CLI `cli/case_file_cli.cpp` |
 | Case file to evidence mapping | Implemented: `core/case_to_evidence.hpp`. Frame windows and Nerves are not produced, so the judge reports `InsufficientEvidence` |
 | Interim scorer | Implemented: `core/case_scorer.hpp` through the provisional difficulty model; always provisional; CLI `cli/dan_cli.cpp` |
 | Final Dan formula | Not implemented |

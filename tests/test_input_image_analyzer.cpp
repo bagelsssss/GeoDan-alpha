@@ -386,6 +386,89 @@ int main() {
     if (noplayer) assert(!noplayer->sections[0].noHazards());
 
     fs::remove_all(root, ec);
+    // A27: solid blocks. No level_objects.csv means solids were not measured, and the hazard
+    // clearance stands (3 px).
+    assert(good->solidStatus == "missing" && good->solidSolids == 0 && good->solidBindingFrames == 0);
+    {
+        // Player box 95..105 x 95..105 in level units (centre 100,100; 10 px = 10 units, scale 1).
+        // The hazard (entity 2, outer box 7 units wide, 7 px wide in hitboxes.csv) fits the scale.
+        const auto objectsOf = [](std::vector<level::LevelObject> list) {
+            std::string err;
+            const auto text = level::levelObjectsCsv(list, err);
+            assert(text);
+            return *text;
+        };
+        const auto make = [](std::uint64_t index, level::ObjectCategory c, double x0, double y0, double x1, double y1) {
+            level::LevelObject o;
+            o.index = index; o.objectId = 1; o.category = c;
+            o.vertices = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+            o.outerBox = level::Box{x0, y0, x1, y1};
+            return o;
+        };
+        const auto spike = make(2, level::ObjectCategory::Hazard, 0, 0, 7, 10);
+        const auto floorBlock = make(10, level::ObjectCategory::Solid, 0, 0, 1000, 95);       // support: ignored
+        const auto wall = make(11, level::ObjectCategory::Solid, 107, 90, 137, 140);          // gap 2 to the box
+        const auto farWall = make(12, level::ObjectCategory::Solid, 140, 90, 170, 140);       // gap 35: not binding
+        const auto setup = [&](const char* name, const std::vector<level::LevelObject>& list, bool states) {
+            writeSession(root / name, true, true);
+            { std::ofstream f(root / name / "level_objects.csv"); f << objectsOf(list); }
+            if (states) {
+                std::ofstream st(root / name / "states.csv");
+                st << "sequence,mode,upside_down,gravity,world_x,world_y,mode_p2,world_x_p2,world_y_p2\n";
+                for (int i = 0; i < 200; ++i) st << i << ",cube,0,1,100,100,,,\n";
+            }
+        };
+
+        // A wall 2 units from the box beats the hazard's 3 px: 100 frames, clearance 2.
+        setup("solid_binds", {spike, floorBlock, wall, farWall}, true);
+        const auto bound = ii_analyzer::analyzeSession(root / "solid_binds", error);
+        assert(bound && bound->solidStatus == "measured" && bound->solidSolids == 3);
+        assert(bound->solidBindingFrames == 100);
+        assert(std::abs(bound->clearance.meanPx.value - 2.0) < 1e-9);
+        assert(std::abs(bound->clearance.minimumPx.value - 2.0) < 1e-9);
+        assert(bound->sections[0].clearanceHistogram[0] == bound->sections[0].clearance.meanPx.sampleCount);
+
+        // Only a floor and a far wall: the hazard still decides, solids are measured but never bind.
+        setup("solid_quiet", {spike, floorBlock, farWall}, true);
+        const auto quiet = ii_analyzer::analyzeSession(root / "solid_quiet", error);
+        assert(quiet && quiet->solidStatus == "measured" && quiet->solidSolids == 2 && quiet->solidBindingFrames == 0);
+        assert(std::abs(quiet->clearance.meanPx.value - 3.0) < 1e-9);
+
+        // Solids but no hazard in both files to fit a scale: unsupported, and the hazard clearance stands.
+        setup("solid_noscale", {wall, make(99, level::ObjectCategory::Hazard, 0, 0, 7, 10)}, true);
+        const auto noScale = ii_analyzer::analyzeSession(root / "solid_noscale", error);
+        assert(noScale && noScale->solidStatus == "unsupported" && noScale->solidBindingFrames == 0);
+        assert(std::abs(noScale->clearance.meanPx.value - 3.0) < 1e-9);
+
+        // level_objects.csv without states.csv cannot place the player: solids stay missing.
+        setup("solid_nostates", {spike, wall}, false);
+        const auto noStates = ii_analyzer::analyzeSession(root / "solid_nostates", error);
+        assert(noStates && noStates->solidStatus == "missing" && noStates->solidBindingFrames == 0);
+        assert(std::abs(noStates->clearance.meanPx.value - 3.0) < 1e-9);
+
+        // A section of solids and no hazards still gets a clearance from the wall (A27): drop the
+        // hazard from hitboxes.csv, and the section is no longer "no hazards".
+        setup("solid_only", {spike, wall}, true);
+        {
+            std::ofstream g(root / "solid_only" / "hitboxes.csv");
+            g << "sequence,phase,geometry_status,entity_type,entity_id,left,top,right,bottom\n";
+            for (int i = 0; i < 200; ++i) {
+                const bool hasPlayer = i >= 100;
+                g << i << ",active_gameplay," << (hasPlayer ? "valid" : "unsupported") << ",frame,,,,,\n";
+                if (hasPlayer) {
+                    g << i << ",active_gameplay,valid,player,1,0,0,10,10\n";
+                    // Early frames keep the hazard so a scale can be fitted; the later ones have none.
+                    if (i < 110) g << i << ",active_gameplay,valid,hazard,2,13,0,20,10\n";
+                }
+            }
+        }
+        const auto only = ii_analyzer::analyzeSession(root / "solid_only", error);
+        assert(only && only->solidStatus == "measured");
+        assert(only->solidBindingFrames == 100);                  // the wall decides every frame
+        assert(!only->sections[0].noHazards());
+        assert(std::abs(only->clearance.meanPx.value - 2.0) < 1e-9);
+    }
+
     std::puts("I/I Analyzer v2 tests passed");
     return 0;
 }
