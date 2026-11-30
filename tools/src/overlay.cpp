@@ -252,6 +252,19 @@ class $modify(GeoDanToolsPlayLayer, PlayLayer) {
             f.previewDraw->drawSegment(b, c, 1.5f, colour);
             f.previewDraw->drawSegment(c, d, 1.5f, colour);
             f.previewDraw->drawSegment(d, a, 1.5f, colour);
+
+            // Inner collision box (kills on solids), lighter neutral grey (A28).
+            const auto inner = player->getObjectRect(0.3f, 0.3f);
+            const ccColor4F innerColour = ccc4f(overlay::kInnerGrey, overlay::kInnerGrey,
+                                                overlay::kInnerGrey, 1.f);
+            const CCPoint ia = ccp(inner.getMinX(), inner.getMinY());
+            const CCPoint ib = ccp(inner.getMinX(), inner.getMaxY());
+            const CCPoint ic = ccp(inner.getMaxX(), inner.getMaxY());
+            const CCPoint id = ccp(inner.getMaxX(), inner.getMinY());
+            f.previewDraw->drawSegment(ia, ib, 1.f, innerColour);
+            f.previewDraw->drawSegment(ib, ic, 1.f, innerColour);
+            f.previewDraw->drawSegment(ic, id, 1.f, innerColour);
+            f.previewDraw->drawSegment(id, ia, 1.f, innerColour);
         };
         drawPlayerRect(m_player1, ccc4f(1.f, 0.2f, 0.2f, 1.f));
         if (m_gameState.m_isDualMode) drawPlayerRect(m_player2, ccc4f(0.2f, 1.f, 0.2f, 1.f));
