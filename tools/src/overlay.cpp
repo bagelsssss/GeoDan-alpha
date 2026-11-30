@@ -17,6 +17,7 @@
 #include "core/hitbox_model.hpp"
 #include "core/hitbox_trail.hpp"
 #include "core/recorder_state_log.hpp"
+#include "eclipse_trajectory.hpp"
 #include "overlay_renderer.hpp"
 #include "portrait_capture_target.hpp"
 #include "recorder_live.hpp"
@@ -27,6 +28,7 @@ namespace tr = geodan::core::trail;
 namespace overlay = geodan::tools::overlay;
 namespace capture = geodan::tools::capture;
 namespace recorder_live = geodan::tools::recorder_live;
+namespace trajectory = geodan::tools::trajectory;
 
 namespace {
 
@@ -250,6 +252,19 @@ class $modify(GeoDanToolsPlayLayer, PlayLayer) {
             f.previewDraw->drawSegment(b, c, 1.5f, colour);
             f.previewDraw->drawSegment(c, d, 1.5f, colour);
             f.previewDraw->drawSegment(d, a, 1.5f, colour);
+
+            // Inner collision box (kills on solids), lighter neutral grey (A28).
+            const auto inner = player->getObjectRect(0.3f, 0.3f);
+            const ccColor4F innerColour = ccc4f(overlay::kInnerGrey, overlay::kInnerGrey,
+                                                overlay::kInnerGrey, 1.f);
+            const CCPoint ia = ccp(inner.getMinX(), inner.getMinY());
+            const CCPoint ib = ccp(inner.getMinX(), inner.getMaxY());
+            const CCPoint ic = ccp(inner.getMaxX(), inner.getMaxY());
+            const CCPoint id = ccp(inner.getMaxX(), inner.getMinY());
+            f.previewDraw->drawSegment(ia, ib, 1.f, innerColour);
+            f.previewDraw->drawSegment(ib, ic, 1.f, innerColour);
+            f.previewDraw->drawSegment(ic, id, 1.f, innerColour);
+            f.previewDraw->drawSegment(id, ia, 1.f, innerColour);
         };
         drawPlayerRect(m_player1, ccc4f(1.f, 0.2f, 0.2f, 1.f));
         if (m_gameState.m_isDualMode) drawPlayerRect(m_player2, ccc4f(0.2f, 1.f, 0.2f, 1.f));
@@ -295,6 +310,7 @@ class $modify(GeoDanToolsPlayLayer, PlayLayer) {
     // The level was completed. The recording ends here instead of running on
     // through the end screen. Game behaviour is unchanged.
     void levelComplete() {
+        if (trajectory::isSimulating()) return;
         m_fields->recorder.onLevelComplete();
         PlayLayer::levelComplete();
     }
@@ -303,16 +319,19 @@ class $modify(GeoDanToolsPlayLayer, PlayLayer) {
     // second before levelComplete. The recording stops here. The later
     // levelComplete call finds no session and changes nothing.
     void playEndAnimationToPos(CCPoint pos) {
+        if (trajectory::isSimulating()) return;   // a hidden preview player reached the end
         m_fields->recorder.onLevelComplete();
         PlayLayer::playEndAnimationToPos(pos);
     }
 
     void playPlatformerEndAnimationToPos(CCPoint pos, bool flag) {
+        if (trajectory::isSimulating()) return;
         m_fields->recorder.onLevelComplete();
         PlayLayer::playPlatformerEndAnimationToPos(pos, flag);
     }
 
     void onQuit() {
+        trajectory::quit();
         m_fields->recorder.stop("user_quit");
         PlayLayer::onQuit();
     }
@@ -325,6 +344,7 @@ class $modify(GeoDanToolsPlayLayer, PlayLayer) {
 class $modify(GeoDanInputGameLayer, GJBaseGameLayer) {
     void handleButton(bool down, int button, bool isPlayer1) {
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
+        trajectory::onButton(down, button, isPlayer1);
         if (auto* recorder = recorder_live::activeRecorder())
             recorder->recordInput(down, button, isPlayer1);
     }
@@ -332,6 +352,7 @@ class $modify(GeoDanInputGameLayer, GJBaseGameLayer) {
     // Orbs are reported through playerTouchedRing. The recorder keeps only the
     // kinds it knows. Pads and portals are reported through GameObject below.
     void playerTouchedRing(PlayerObject* player, RingObject* object) {
+        if (trajectory::isSimulating()) return;   // a hidden preview player must not use orbs
         GJBaseGameLayer::playerTouchedRing(player, object);
         if (auto* recorder = recorder_live::activeRecorder(); recorder && object)
             recorder->recordTouch(object, static_cast<int>(object->getType()), player == m_player1);
@@ -343,6 +364,7 @@ class $modify(GeoDanInputGameLayer, GJBaseGameLayer) {
 // now. Orbs are skipped here, since playerTouchedRing already records them.
 class $modify(GeoDanActivateObject, GameObject) {
     void activateObject() {
+        if (trajectory::isSimulating()) return;
         GameObject::activateObject();
         auto* recorder = recorder_live::activeRecorder();
         if (!recorder) return;

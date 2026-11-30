@@ -450,4 +450,26 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
     return c;
 }
 
+// One input for a scorer: a saved case file (a regular file ending in .json) or a session folder.
+// A case file that cannot be read or parsed becomes a rejected case with the reason, so a bad
+// input is reported like a bad session instead of stopping the run. The case file is the
+// durable evidence: the raw session can be deleted once its case file is saved.
+inline CaseFile loadCaseInput(const std::filesystem::path& input, const verdict::Options& options = {}) {
+    std::error_code ec;
+    if (input.extension() == ".json" && std::filesystem::is_regular_file(input, ec)) {
+        std::string text;
+        std::string error;
+        if (ii_analyzer::readText(input, text)) {
+            if (auto parsed = parseCaseFile(text, error)) return *parsed;
+        } else {
+            error = "cannot_read_case_file";
+        }
+        CaseFile bad;
+        bad.verdict = "rejected";
+        bad.findings.push_back({"rejected", "bad_case_file", error});
+        return bad;
+    }
+    return buildCaseFile(input, options);
+}
+
 } // namespace geodan::core::casefile

@@ -2,7 +2,7 @@
 
 Status: **design approved by the user (2026-11-29). P0 is built on `workflow-claude/level-objects`: the portable `level_objects.csv` format, writer and reader are tested here; the mod-side dump is written but not compiled or run in game. P1 onward is not started.** Written 2026-11-29 after an interview with the user. It answers bug A27 (solids are not measured) and gives the I/I Analyzer and the Dan Analyzer the timing windows the judge currently lacks.
 
-Repo rule: the trajectory is built from the Geode bindings and our own measurements. The old trajectory implementation is not consulted, copied or ported. `docs/trajectory-eclipse-reference.md` is architecture research only.
+Repo rule (changed 2026-11-30 by the user): our own physics model (`core/trajectory_model.hpp`) stays our own code. For the **live preview** only, Eclipse Menu's trajectory code (EPL-2.0) may be adapted. It lives in its own marked files (`tools/src/eclipse_*`) with the EPL header kept, and is listed in `THIRD_PARTY_NOTICES.md`. The portable model and the scorer never include it. See `docs/trajectory-eclipse-reference.md`.
 
 ## Decisions from the interview
 
@@ -29,7 +29,7 @@ One model, used three ways, so live and offline cannot disagree:
 
 - `core/trajectory_model.hpp` (portable): state (position, velocity, mode, gravity, size), a fixed-step update, and collision against supplied geometry. No Geode includes, so it builds and tests here.
 - Offline simulator: loads a session's inputs and the level geometry, replays the run, runs shifted-press replays, and writes `trajectory.csv`.
-- Live wrapper in the tools mod: feeds the model from the running game for a short horizon and draws it in the preview. It uses no hidden `PlayerObject`s, so it has none of Eclipse's shared-state risk.
+- Live wrapper in the tools mod: feeds the model from the running game for a short horizon and draws it in the preview. The preview may use Eclipse-derived hidden `PlayerObject`s (see the repo rule above); the portable model does not, and the hidden players double as a cross-check of the model (P7).
 
 Geometry the model cannot represent is marked unsupported for that stretch. It is never treated as empty space.
 
@@ -97,3 +97,8 @@ Fitted to `media-and-test-footage` sessions 2, 3, 4 and 6 (test level 2, recorde
 - **Held button at a landing.** Not modelled (A34). Three events in sessions 2 and 4 show the shape: after a landing with the button down the next jump is the ordinary arc, but it starts from y 107.5 (2.5 above the floor, where the cube was 3 sub-steps before landing) and 2 to 4 sub-steps late. The replay stops there and the model keeps the cube on the ground.
 - **x precision.** `states.csv` x has 6 significant digits (A32): 0.01 from x = 1000, 0.1 from x = 10000. Replay x agrees to 0.17 px (sessions 3, 4) and 0.53 px (session 6); the game also adds to x in 32-bit floats.
 - **Not in P1.** Death, ceilings, block sides, orbs, pads, other modes, the rejump above, and jump constants at 2x, 3x and 4x.
+
+## Recorder output: `trajectory.csv` (2026-11-30)
+
+Decided with the user: while the recorder runs, the hidden-player simulation writes the held and released paths per frame to `trajectory.csv` in the session, and draws nothing. It is the game's own physics, so it covers every mode, orb and pad that the portable cube model (`core/trajectory_model.hpp`) does not yet; the portable model stays the offline, checkable one, and the two can be compared on the same session. Format: `docs/image-parser-session-format.md`. Built on `workflow-claude/trajectory-csv` (A35); the mod side is not compiled.
+

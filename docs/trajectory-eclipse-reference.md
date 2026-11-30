@@ -8,7 +8,7 @@ The public Eclipse Menu source contains a `ShowTrajectory.cpp` implementation:
 - Reference file: https://github.com/Uproxide/EclipseMenu/blob/main/src/hacks/Player/ShowTrajectory.cpp
 - A maintained fork with the same feature structure was also inspected: https://github.com/Srivanthv/eclipsemenu/blob/main/src/hacks/Player/ShowTrajectory.cpp
 
-This document records architectural findings only. GeoDan must implement its own code; do not copy the reference file wholesale.
+Licence: Eclipse Menu is under the Eclipse Public License 2.0 (README and the Geode mod page; the `LICENSE` file itself was not read, GitHub access was refused). EPL-2.0 is file-level copyleft: an adapted file stays EPL-2.0, keeps its notices and must have its source available when distributed. Rule since 2026-11-30: adapting this code is allowed for the live preview, in separate files marked EPL-2.0 under `tools/src/eclipse_*`, and listed in `THIRD_PARTY_NOTICES.md`. Do not mix it into our own files. This is a reading of the licence, not legal advice.
 
 ## What Eclipse does
 
