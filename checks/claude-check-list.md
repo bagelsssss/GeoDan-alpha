@@ -226,3 +226,17 @@
 - Tests: all portable tests built and run on Ubuntu 24.04, g++ 13.3 (`-std=c++20 -Wall -Wextra -Werror -I. -Icore -Itools/src`). New tests for A20, A13, A15 and A18 each fail on the old code except A15's model/mapping tests, which test new fields.
 - Not verified: Geode build, in-game, and the real keyboard/mouse Deadlocked sessions (not in the repo). The scale is unchanged.
 - Next: on the PC, run `dan_cli --fit 6.5 <kb session> <mouse session>` on the tip of `scale-refit`, then set the constants from its output. Not promoted to `~/main-workflow`.
+
+### 2026-11-29 — trajectory P0: `level_objects.csv` (`workflow-claude/level-objects`, from `workflow-claude/trajectory-design` at `473c442`)
+- User decisions: one-time dump; re-sync later presses; a new cube-only level for the first fit; schema v3 waits for data.
+- Built here and tested: `core/level_objects.hpp` (format, writer, strict reader, bounds, summary), `tests/test_level_objects.cpp`. Format documented in `docs/image-parser-session-format.md`.
+- Written, **not compiled**: `snapshotLevelObjects` in `tools/src/recorder_geometry.hpp` and the dump in `LiveRecorder::start` (`tools/src/recorder_live.cpp`). The sandbox has the Geode loader headers but not the generated bindings, so the mod code could not be type-checked. It reuses the calls the hazard snapshot already makes. Needs a PC build.
+- First thing to check on a real session: that the vertices are in the same space as `world_x`/`world_y` in `states.csv`.
+- Not promoted to `~/main-workflow`.
+
+## 2026-11-29/30: trajectory P1 (cube over blocks)
+- `tests/test_trajectory_model.cpp` replays four recorded sessions of test level 2 (`tests/data/p1`): sessions 3, 4 and 6 end to end (455, 292, 572 frames) with worst y error 0.006, 0.007, 0.008 px; session 2 for 89 frames, to the first held-button rejump. Plus rule tests on small made-up levels. Built and run here; all 28 portable suites pass.
+- Mutant check: changing any fitted constant (support insets, landing margin, walk-off velocity, chunk size, speeds, gravity) or removing the rejump flag fails the test. One equivalent mutant survives (the portal test written without its lower bound, same result for sorted portals).
+- The launch sub-step of each press is fitted to the recorded y at that frame; that is the only free number per press, so the replay checks the model's physics, not its prediction of the press timing.
+- Fitted from few events: corner landing tolerances (one event), 0.7x jump (one jump), walk-off edge (seven). Held-button rejump (A34) and jumps at 2x, 3x, 4x are not modelled.
+- Needs the PC: nothing (portable code only). Not promoted to `~/main-workflow`.
