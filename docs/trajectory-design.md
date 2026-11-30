@@ -97,3 +97,8 @@ Fitted to `media-and-test-footage` sessions 2, 3, 4 and 6 (test level 2, recorde
 - **Held button at a landing.** Not modelled (A34). Three events in sessions 2 and 4 show the shape: after a landing with the button down the next jump is the ordinary arc, but it starts from y 107.5 (2.5 above the floor, where the cube was 3 sub-steps before landing) and 2 to 4 sub-steps late. The replay stops there and the model keeps the cube on the ground.
 - **x precision.** `states.csv` x has 6 significant digits (A32): 0.01 from x = 1000, 0.1 from x = 10000. Replay x agrees to 0.17 px (sessions 3, 4) and 0.53 px (session 6); the game also adds to x in 32-bit floats.
 - **Not in P1.** Death, ceilings, block sides, orbs, pads, other modes, the rejump above, and jump constants at 2x, 3x and 4x.
+
+## Recorder output: `trajectory.csv` (2026-11-30)
+
+Decided with the user: while the recorder runs, the hidden-player simulation writes the held and released paths per frame to `trajectory.csv` in the session, and draws nothing. It is the game's own physics, so it covers every mode, orb and pad that the portable cube model (`core/trajectory_model.hpp`) does not yet; the portable model stays the offline, checkable one, and the two can be compared on the same session. Format: `docs/image-parser-session-format.md`. Built on `workflow-claude/trajectory-csv` (A35); the mod side is not compiled.
+

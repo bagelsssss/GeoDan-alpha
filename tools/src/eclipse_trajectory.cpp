@@ -86,20 +86,37 @@ void drawForPlayer(PlayerObject* player, ccColor4F branchColour) {
     drawRect(player->getObjectRect(kInnerScale, kInnerScale), {0.78f, 0.78f, 0.78f, 1.f});  // inner box, light grey
 }
 
-void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2) {
+namespace lg = geodan::core::trajlog;
+
+// Steps one hidden player. Drawing is the preview; `record`, when given, collects the positions
+// (PlayerObject::m_position, the member states.csv logs) for trajectory.csv. Either, both or,
+// for a headless run, only the recording.
+void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2, std::size_t horizon,
+                      bool draw, lg::Path* record) {
     auto* pl = PlayLayer::get();
-    if (!pl || !g.draw) return;
+    if (!pl || (draw && !g.draw)) return;
     player->setVisible(false);
     g.simulationDead = false;
     bool actionDone = false;
     const ccColor4F colour = down ? ccColor4F{0.f, 1.f, 0.1f, 1.f} : ccColor4F{1.f, 0.f, 0.1f, 1.f};
 
-    for (std::size_t i = 0; i < kIterations; ++i) {
+    if (record) {
+        record->start = {static_cast<double>(player->m_position.x), static_cast<double>(player->m_position.y)};
+        record->stepSeconds = static_cast<double>(g.frameDt);
+        record->positions.clear();
+        record->died = false;
+    }
+
+    for (std::size_t i = 0; i < horizon; ++i) {
         const CCPoint before = player->getPosition();
         resetCollisionLog(player);
 
         pl->checkCollisions(player, g.frameDt, false);
-        if (g.simulationDead) { g.dead = true; break; }
+        if (g.simulationDead) {
+            g.dead = true;
+            if (record) record->died = true;   // destroyed after positions.size() steps
+            break;
+        }
 
         const bool pressed = isPlayer2 ? g.player2Pressed : g.player1Pressed;
         if (!actionDone && !pressed) {
@@ -110,15 +127,21 @@ void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2) {
         player->update(g.frameDt);
         player->updateRotation(g.frameDt);
 
-        g.draw->drawSegment(before, player->getPosition(), kLineWidth, colour);
-        if (i == 0) g.start = before;
-        g.end = player->getPosition();
+        if (record)
+            record->positions.push_back({static_cast<double>(player->m_position.x),
+                                         static_cast<double>(player->m_position.y)});
+        if (draw) {
+            g.draw->drawSegment(before, player->getPosition(), kLineWidth, colour);
+            if (i == 0) g.start = before;
+            g.end = player->getPosition();
+        }
         ++g.steps;
     }
-    drawForPlayer(player, colour);
+    if (draw) drawForPlayer(player, colour);
 }
 
-void buttonForPlayer(PlayerObject* player, PlayerObject* base, bool down) {
+void buttonForPlayer(PlayerObject* player, PlayerObject* base, bool down, std::size_t horizon,
+                     bool draw, lg::Path* record) {
     auto* pl = PlayLayer::get();
     if (!player || !base || !pl) return;
     const bool isPlayer2 = base == pl->m_player2;
@@ -130,7 +153,11 @@ void buttonForPlayer(PlayerObject* player, PlayerObject* base, bool down) {
         down ? player->pushButton(PlayerButton::Jump) : player->releaseButton(PlayerButton::Jump);
 
     player->m_isOnGround = base->m_isOnGround;
-    iterateForPlayer(player, down, isPlayer2);
+    if (record) {
+        record->player = isPlayer2 ? 2 : 1;
+        record->branch = down ? lg::Branch::Held : lg::Branch::Released;
+    }
+    iterateForPlayer(player, down, isPlayer2, horizon, draw, record);
 }
 
 PlayerObject* createHiddenPlayer(PlayLayer* pl) {
@@ -167,11 +194,11 @@ void simulate() {
     g.draw->setVisible(true);
     g.draw->clear();
 
-    buttonForPlayer(g.player1, pl->m_player1, true);
-    buttonForPlayer(g.player2, pl->m_player1, false);
+    buttonForPlayer(g.player1, pl->m_player1, true, kIterations, true, nullptr);
+    buttonForPlayer(g.player2, pl->m_player1, false, kIterations, true, nullptr);
     if (pl->m_gameState.m_isDualMode && pl->m_player2) {
-        buttonForPlayer(g.player1, pl->m_player2, true);
-        buttonForPlayer(g.player2, pl->m_player2, false);
+        buttonForPlayer(g.player1, pl->m_player2, true, kIterations, true, nullptr);
+        buttonForPlayer(g.player2, pl->m_player2, false, kIterations, true, nullptr);
     }
     g.simulating = false;
     ++g.ticks;
@@ -181,6 +208,27 @@ void simulate() {
 }
 
 }  // namespace
+
+bool recordPaths(PlayLayer* pl, std::size_t horizon, std::vector<lg::Path>& out) {
+    out.clear();
+    if (!pl || pl != g.owner || !g.player1 || !g.player2) return false;
+    if (!pl->m_player1 || pl->m_player1->m_isDead || !(g.frameDt > 0.f) || horizon == 0) return false;
+
+    g.simulating = true;
+    g.steps = 0;
+    g.dead = false;
+    const auto run = [&](PlayerObject* base) {
+        lg::Path held, released;
+        buttonForPlayer(g.player1, base, true, horizon, false, &held);
+        buttonForPlayer(g.player2, base, false, horizon, false, &released);
+        out.push_back(std::move(held));
+        out.push_back(std::move(released));
+    };
+    run(pl->m_player1);
+    if (pl->m_gameState.m_isDualMode && pl->m_player2) run(pl->m_player2);
+    g.simulating = false;
+    return true;
+}
 
 bool isSimulating() { return g.simulating; }
 

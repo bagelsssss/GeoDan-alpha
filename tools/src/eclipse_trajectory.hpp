@@ -14,7 +14,11 @@
 // with the game's own physics and drawn as paths. It never changes the real player.
 #pragma once
 
+#include "core/trajectory_log.hpp"
+
 #include <Geode/Geode.hpp>
+
+#include <vector>
 
 namespace geodan::tools::trajectory {
 
@@ -30,6 +34,12 @@ bool isHiddenPlayer(PlayerObject* player);
 void markSimulationDead();
 void setFrameDelta(float dt);   // real player's step length divided by the time warp
 void tick();                    // once per frame: simulate and draw, or hide
+
+// Headless run for the recorder (trajectory.csv): steps both branches of each real player for
+// `horizon` steps and returns the positions, drawing nothing. Uses the same hidden players and
+// guards as the preview. Returns false, with `out` empty, when it cannot run: no hidden players,
+// a different layer, the real player dead, or no step length known yet.
+bool recordPaths(PlayLayer* layer, std::size_t horizon, std::vector<geodan::core::trajlog::Path>& out);
 
 // Per-level setup and teardown (PlayLayer init and onQuit).
 void initFor(PlayLayer* layer);

@@ -20,13 +20,16 @@ using namespace geode::prelude;
 #include "core/recorder_state_log.hpp"
 #include "core/recorder_unsupported_log.hpp"
 #include "core/recorder_model.hpp"
+#include "core/trajectory_log.hpp"
 #include "core/recorder_session.hpp"
 #include "core/recorder_worker.hpp"
+#include "eclipse_trajectory.hpp"
 #include "ffmpeg_api_sink.hpp"
 #include "portrait_capture_target.hpp"
 #include "recorder_geometry.hpp"
 namespace rec = geodan::core::recorder;
 namespace lvl = geodan::core::level;
+namespace tlog = geodan::core::trajlog;
 namespace capture = geodan::tools::capture;
 
 namespace geodan::tools::recorder_live {
@@ -45,6 +48,12 @@ rec::PlayerMode playerMode(PlayerObject* player) {
     flags.swing = player->m_isSwing;
     return rec::modeFromFlags(flags);
 }
+
+// trajectory.csv: how far ahead each frame's prediction runs and how thinly it is written, and
+// the most rows one session keeps (the oldest rows stay; later ones are counted and dropped).
+constexpr std::size_t kTrajectoryHorizon = 120;     // steps simulated per path
+constexpr std::uint32_t kTrajectoryStride = 4;      // one row every 4 steps, plus the last
+constexpr std::size_t kMaxTrajectoryRows = 600000;
 
 // One buffer being rendered, one being read back, on top of the queue slots.
 constexpr std::size_t kBufferSlack = 2;
@@ -81,6 +90,11 @@ struct LiveRecorder::Session {
     std::uint64_t touchesDropped = 0;     // touches refused because the log is full
     bool dualSeen = false;                // dual mode was on in at least one captured frame
     rec::ContactFilter contacts;          // one touch per contact, game thread only
+    bool trajectoryLog = false;           // "trajectory-log" setting, read once at start
+    std::vector<tlog::Row> trajectoryRows; // held and released paths per frame, game thread only
+    std::uint64_t trajectoryFrames = 0;   // frames with a prediction
+    std::uint64_t trajectorySkipped = 0;  // frames the simulation could not run for
+    std::uint64_t trajectoryRowsDropped = 0; // rows refused because the log is full
 };
 
 namespace {
@@ -172,8 +186,10 @@ bool LiveRecorder::start(PlayLayer* layer) {
         }
     }
 
+    session->trajectoryLog = Mod::get()->getSettingValue<bool>("trajectory-log");
     session->startSteadyNs = steadyNowNs();
-    log::info("GeoDan recorder: recording to {}", session->directory.string());
+    log::info("GeoDan recorder: recording to {} (trajectory log {})", session->directory.string(),
+              session->trajectoryLog ? "on" : "off");
     m_session = std::move(session);
     g_activeRecorder = this;
     return true;
@@ -279,6 +295,27 @@ void LiveRecorder::captureFrame(PlayLayer* layer, const Scene& scene) {
         s.states.push_back(sample);
     }
 
+    // The game's own prediction from this frame: jump held and jump released, stepped on hidden
+    // copies of the player (eclipse_trajectory.cpp). Same sequence number as states.csv. Nothing
+    // is drawn, so it is not in the video, and the real player is not touched.
+    if (s.trajectoryLog) {
+        std::vector<tlog::Path> paths;
+        if (trajectory::recordPaths(layer, kTrajectoryHorizon, paths)) {
+            ++s.trajectoryFrames;
+            for (const auto& path : paths) {
+                for (const auto& row : tlog::sampleRows(stamp->sequence, path, kTrajectoryStride)) {
+                    if (s.trajectoryRows.size() >= kMaxTrajectoryRows) {
+                        ++s.trajectoryRowsDropped;
+                        continue;
+                    }
+                    s.trajectoryRows.push_back(row);
+                }
+            }
+        } else {
+            ++s.trajectorySkipped;
+        }
+    }
+
     rec::QueuedFrame frame{*stamp, std::move(lease), std::move(geometry)};
     // Never waits; a full queue counts a drop.
     if (s.queue.tryPush(std::move(frame))) {
@@ -353,6 +390,24 @@ void LiveRecorder::stop(const std::string& reason) {
         dropFile << rec::dropsCsv(drops);
         dropFile.close();
         if (dropFile.fail()) log::error("GeoDan recorder: could not write capture_drops.csv in {}", s.directory.string());
+    }
+    // trajectory.csv exists only for sessions recorded with the setting on. A file that fails the
+    // writer's own checks is not written at all, and the log says why.
+    if (s.trajectoryLog) {
+        std::string error;
+        if (const auto csv = tlog::trajectoryCsv(s.trajectoryRows, error)) {
+            std::ofstream out(s.directory / "trajectory.csv", std::ios::binary | std::ios::trunc);
+            out << *csv;
+            out.close();
+            if (out.fail()) log::error("GeoDan recorder: could not write trajectory.csv in {}", s.directory.string());
+            else
+                log::info("GeoDan recorder: trajectory.csv has {} rows for {} frames ({} frames skipped)",
+                          s.trajectoryRows.size(), s.trajectoryFrames, s.trajectorySkipped);
+        } else {
+            log::error("GeoDan recorder: trajectory.csv not written: {}", error);
+        }
+        if (s.trajectoryRowsDropped > 0)
+            log::warn("GeoDan recorder: {} trajectory rows dropped (log full)", s.trajectoryRowsDropped);
     }
     if (ok) {
         log::info("GeoDan recorder: saved {} frames to {} ({}; no-buffer drops {}, queue drops {})",

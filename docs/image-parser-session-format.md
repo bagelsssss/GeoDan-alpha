@@ -134,3 +134,21 @@ Included: every object the per-frame hazard snapshot would consider (not decorat
 
 The reader is strict (`parseLevelObjectsCsv`): a bad header, a repeated or non-increasing index, a vertex count that does not match, a non-finite number, an inverted box, an edge that is not four numbers or an unknown category rejects the file with `line <n>: <code>`.
 
+## `trajectory.csv`
+
+Optional. Written at the end of a session recorded with the tools mod setting **Trajectory log** on; absent otherwise, and every reader must treat it as optional. For every frame that reaches `states.csv` it holds the game's own prediction: where the player goes over the next steps if jump is held from now on, and if it is released now. The tools mod steps two hidden copies of the real player with the game's physics (`tools/src/eclipse_trajectory.cpp`, adapted from Eclipse Menu, EPL-2.0; see `THIRD_PARTY_NOTICES.md`). Nothing is drawn, so it is not in the video, and the real player is not touched. Format and strict reader: `core/trajectory_log.hpp`.
+
+| Column | Meaning |
+|---|---|
+| `sequence` | The captured frame the prediction was made at. Same numbers as `frames.csv` and `states.csv`. |
+| `player` | 1, or 2 in dual runs |
+| `branch` | `held` (button down from now on) or `released` (button up now) |
+| `step` | Steps simulated from the frame's own position. 0 appears only as a death on the very first step. |
+| `dt` | Seconds one step lasts: the real player's update length divided by the time warp. Constant inside a path. `step * dt` is the time ahead; it is in the file because it depends on the game's physics settings and is not assumed. |
+| `x`, `y` | The hidden player's position after that many steps. Same member and units as `world_x`, `world_y` in `states.csv` (`PlayerObject::m_position`). |
+| `status` | `ok`, or `dead`: the simulated player was destroyed there. Nothing follows a `dead` row of the same path. A path with no `dead` row survived its horizon. |
+
+Each path runs 120 steps and is thinned to one row every 4 steps plus its last step; a path that dies always ends on its exact death step. A session keeps at most 600000 rows (later ones are counted and dropped; the game log says so). Not yet checked in game: that the hidden players' first step lines up with the real player's next `states.csv` row, and what `dt` reads on a real session.
+
+The reader is strict (`parseTrajectoryCsv`): a bad header, `dt` that is not positive or changes inside a path, a sequence that goes down, a step that does not increase, a row after a `dead` row, or a non-finite number rejects the file with `line <n>: <code>`.
+
