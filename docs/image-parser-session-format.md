@@ -144,11 +144,11 @@ Optional. Written at the end of a session recorded with the tools mod setting **
 | `player` | 1, or 2 in dual runs |
 | `branch` | `held` (button down from now on) or `released` (button up now) |
 | `step` | Steps simulated from the frame's own position. 0 appears only as a death on the very first step. |
-| `dt` | Seconds one step lasts: the real player's update length divided by the time warp. Constant inside a path. `step * dt` is the time ahead; it is in the file because it depends on the game's physics settings and is not assumed. |
+| `dt` | Length of one step in the game's own unit, where 1.0 is one 60 Hz frame: the real player's update length divided by the time warp. A real session reads 0.25 (four steps a frame, 1/240 s) and 0.125 at half step lengths. Constant inside a path. `step * dt / 60` is the time ahead in seconds. |
 | `x`, `y` | The hidden player's position after that many steps. Same member and units as `world_x`, `world_y` in `states.csv` (`PlayerObject::m_position`). |
 | `status` | `ok`, or `dead`: the simulated player was destroyed there. Nothing follows a `dead` row of the same path. A path with no `dead` row survived its horizon. |
 
-Each path runs 120 steps and is thinned to one row every 4 steps plus its last step; a path that dies always ends on its exact death step. A session keeps at most 600000 rows (later ones are counted and dropped; the game log says so). Not yet checked in game: that the hidden players' first step lines up with the real player's next `states.csv` row, and what `dt` reads on a real session.
+Each path runs 120 steps and is thinned to one row every 4 steps plus its last step; a path that dies always ends on its exact death step. A session keeps at most 600000 rows (later ones are counted and dropped; the game log says so). Checked on a real Hexagon Force session (A36): the first version recorded `m_position`, which a hidden player's `update` does not advance, so every path was stationary; it now records the node position. Still to check after that fix: that the first steps line up with the real player's next `states.csv` row.
 
 The reader is strict (`parseTrajectoryCsv`): a bad header, `dt` that is not positive or changes inside a path, a sequence that goes down, a step that does not increase, a row after a `dead` row, or a non-finite number rejects the file with `line <n>: <code>`.
 

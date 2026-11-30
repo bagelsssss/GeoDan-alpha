@@ -11,7 +11,7 @@
 //   branch    held (button down from now on) or released (button up now)
 //   step      steps simulated from the frame's own position. step 0 appears only as a death at
 //             the very first step.
-//   dt        seconds one step lasts: the real player's update length divided by the time warp,
+//   dt        length of one step in the game's own unit (1.0 = one 60 Hz frame; a real session reads 0.25, four steps a frame): the real player's update length divided by the time warp,
 //             the same for every step of a path. step * dt is the time ahead. It is in the file
 //             because it depends on the game's physics settings and cannot be assumed.
 //   x, y      the hidden player's position after that many steps, level units, the same space
@@ -51,7 +51,7 @@ struct Path {
     int player = 1;
     Branch branch = Branch::Held;
     Point start;                    // the real player's position when the path began
-    double stepSeconds = 0.0;       // dt: seconds per step
+    double stepSeconds = 0.0;       // dt: step length in game units, 1.0 = one 60 Hz frame (not seconds)
     std::vector<Point> positions;   // positions[i] is the position after i + 1 steps
     bool died = false;              // the simulated player was destroyed after positions.size() steps
 };

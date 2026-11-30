@@ -24,6 +24,7 @@ namespace geodan::tools::trajectory {
 namespace {
 
 constexpr std::size_t kIterations = 300;            // steps per path (Eclipse uses 300)
+constexpr std::size_t kIterationsDual = 100;        // dual mode steps four hidden paths a frame; 300 each cost 45 fps (A36)
 constexpr float kInnerScale = 0.3f;                 // same inner box as the recorder (see A29)
 constexpr float kLineWidth = 0.65f;
 
@@ -89,7 +90,7 @@ void drawForPlayer(PlayerObject* player, ccColor4F branchColour) {
 namespace lg = geodan::core::trajlog;
 
 // Steps one hidden player. Drawing is the preview; `record`, when given, collects the positions
-// (PlayerObject::m_position, the member states.csv logs) for trajectory.csv. Either, both or,
+// (the node position, getPositionX/Y: a hidden player's m_position is not advanced by update, so recording it gave stationary paths, see A36) for trajectory.csv. Either, both or,
 // for a headless run, only the recording.
 void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2, std::size_t horizon,
                       bool draw, lg::Path* record) {
@@ -101,7 +102,7 @@ void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2, std::size
     const ccColor4F colour = down ? ccColor4F{0.f, 1.f, 0.1f, 1.f} : ccColor4F{1.f, 0.f, 0.1f, 1.f};
 
     if (record) {
-        record->start = {static_cast<double>(player->m_position.x), static_cast<double>(player->m_position.y)};
+        record->start = {static_cast<double>(player->getPositionX()), static_cast<double>(player->getPositionY())};
         record->stepSeconds = static_cast<double>(g.frameDt);
         record->positions.clear();
         record->died = false;
@@ -128,8 +129,8 @@ void iterateForPlayer(PlayerObject* player, bool down, bool isPlayer2, std::size
         player->updateRotation(g.frameDt);
 
         if (record)
-            record->positions.push_back({static_cast<double>(player->m_position.x),
-                                         static_cast<double>(player->m_position.y)});
+            record->positions.push_back({static_cast<double>(player->getPositionX()),
+                                         static_cast<double>(player->getPositionY())});
         if (draw) {
             g.draw->drawSegment(before, player->getPosition(), kLineWidth, colour);
             if (i == 0) g.start = before;
@@ -194,11 +195,13 @@ void simulate() {
     g.draw->setVisible(true);
     g.draw->clear();
 
-    buttonForPlayer(g.player1, pl->m_player1, true, kIterations, true, nullptr);
-    buttonForPlayer(g.player2, pl->m_player1, false, kIterations, true, nullptr);
-    if (pl->m_gameState.m_isDualMode && pl->m_player2) {
-        buttonForPlayer(g.player1, pl->m_player2, true, kIterations, true, nullptr);
-        buttonForPlayer(g.player2, pl->m_player2, false, kIterations, true, nullptr);
+    const bool dual = pl->m_gameState.m_isDualMode && pl->m_player2;
+    const std::size_t horizon = dual ? kIterationsDual : kIterations;
+    buttonForPlayer(g.player1, pl->m_player1, true, horizon, true, nullptr);
+    buttonForPlayer(g.player2, pl->m_player1, false, horizon, true, nullptr);
+    if (dual) {
+        buttonForPlayer(g.player1, pl->m_player2, true, horizon, true, nullptr);
+        buttonForPlayer(g.player2, pl->m_player2, false, horizon, true, nullptr);
     }
     g.simulating = false;
     ++g.ticks;
