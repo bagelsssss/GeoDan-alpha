@@ -106,7 +106,7 @@ One row per captured frame, written by `core/recorder_state_log.hpp`. It is not 
 | `mode` | Player 1 gamemode: `cube`, `ship`, `ball`, `ufo`, `wave`, `robot`, `spider` or `swing` |
 | `upside_down` | `1` when player 1's gravity is flipped, otherwise `0` |
 | `gravity` | `PlayerObject::m_gravity` for player 1 |
-| `world_x`, `world_y` | Player 1 world position |
+| `world_x`, `world_y` | Player 1 world position. Written with 9 significant digits, so a 32-bit float reads back exactly. Files recorded before 2026-11-30 have 6 significant digits (0.01 resolution from x = 1000, 0.1 from x = 10000); readers must not assume more precision than the file has. |
 | `mode_p2`, `world_x_p2`, `world_y_p2` | The same for player 2. Empty in a solo run. |
 
 ## `level_objects.csv`

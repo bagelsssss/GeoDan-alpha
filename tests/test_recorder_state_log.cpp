@@ -3,6 +3,10 @@
 #include "recorder_state_log.hpp"
 
 #include <cassert>
+#include <vector>
+#include <string>
+#include <sstream>
+#include <cstdlib>
 #include <cstdio>
 
 using namespace geodan::core::recorder;
@@ -47,6 +51,41 @@ int main() {
            "2,cube,0,1,5.5,6,ship,10.5,20\n");
     assert(stateCsv({}) ==
            "sequence,mode,upside_down,gravity,world_x,world_y,mode_p2,world_x_p2,world_y_p2\n");
+
+    // A32: positions keep 32-bit float precision, so a long level does not lose it. The default
+    // 6-digit output would print 12823.2 for the first value and merge the next two.
+    {
+        const float xs[] = {12823.2f, 12827.4f, 12831.6f, 123456.78f, 0.1f, -0.001f};
+        std::vector<StateSample> long_;
+        for (std::size_t i = 0; i < 6; ++i) {
+            StateSample s;
+            s.sequence = i;
+            s.worldX = static_cast<double>(xs[i]);
+            s.worldY = static_cast<double>(xs[5 - i]);
+            s.hasPlayer2 = true;
+            s.worldX2 = s.worldX;
+            s.worldY2 = s.worldY;
+            long_.push_back(s);
+        }
+        std::istringstream lines(stateCsv(long_));
+        std::string line;
+        std::getline(lines, line);                              // header
+        for (std::size_t i = 0; i < 6; ++i) {
+            std::getline(lines, line);
+            std::vector<std::string> f;
+            std::stringstream row(line);
+            std::string cell;
+            while (std::getline(row, cell, ',')) f.push_back(cell);
+            assert(f.size() == 9);
+            // Read back as float, the value is exactly what the game held.
+            assert(std::strtof(f[4].c_str(), nullptr) == xs[i]);
+            assert(std::strtof(f[5].c_str(), nullptr) == xs[5 - i]);
+            assert(std::strtof(f[7].c_str(), nullptr) == xs[i]);
+            assert(std::strtof(f[8].c_str(), nullptr) == xs[5 - i]);
+        }
+        assert(positionText(12823.2f) != positionText(12823.25f));   // 6 digits would print both as 12823.2
+        assert(positionText(5.5) == "5.5" && positionText(6.0) == "6" && positionText(0.0) == "0");
+    }
 
     // Touch kinds: known types map to orb, pad or portal; others are rejected.
     TouchKind kind = TouchKind::Orb;
