@@ -23,7 +23,7 @@ inline constexpr ToolDef kTools[] = {
     {"hitboxes", "Hitboxes", "Outline each object's own hitbox in gameplay.", Status::Available, false},
     {"unclassified", "Unclassified", "Also outline objects GeoDan cannot classify, in magenta.", Status::Available, false},
     {"hitbox-trail", "Hitbox trail", "Faded grey trail of the player's recent hitboxes.", Status::Available, false},
-    {"trajectory-preview", "Trajectory preview", "Draws where the player goes if jump is held or released. Off while recording.", Status::Available, false},
+    {"trajectory-preview", "Trajectory preview", "Draws where the player goes if jump is held or released.", Status::Available, false},
     {"level-recorder", "Level recorder", "Records the level, tools on, to a session folder.", Status::Available, false},
     {"macro-bot", "Macro bot", "Plays a recorded input sequence. Later.", Status::Planned, false},
 };

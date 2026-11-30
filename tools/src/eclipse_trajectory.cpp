@@ -245,11 +245,6 @@ void tick() {
         if (g.status) g.status->setVisible(false);
         return;
     }
-    if (mod->getSettingValue<bool>("level-recorder")) {
-        hideDraw();
-        setStatus("TRAJ: off while the level recorder is on");
-        return;
-    }
     simulate();
 }
 
