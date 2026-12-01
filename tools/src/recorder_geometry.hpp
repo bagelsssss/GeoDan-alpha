@@ -112,8 +112,12 @@ inline rec::FrameGeometry snapshotGeometry(
             object->getType() == GameObjectType::Slope && object->m_slopeIsHazard;
 
         if (classification.category == hb::Category::Unclassified || !classification.draw) {
-            // Unknown interactive types are not silently interpreted as safe.
-            markUnsupported(frame, "unclassified", type);
+            // Unknown interactive types are not silently interpreted as safe, but one that is off
+            // screen cannot affect this frame (A37: one far-away object rejected every frame).
+            // Bounds that cannot be mapped still count: unknown is not harmless.
+            const auto outer = mapObjectLayerRect(object->getObjectRect(), layer->m_objectLayer, transform);
+            if (rec::unclassifiedMarksFrame(outer, transform.width, transform.height))
+                markUnsupported(frame, "unclassified", type);
             continue;
         }
         if (classification.category != hb::Category::Hazard && !hazardousSlope)

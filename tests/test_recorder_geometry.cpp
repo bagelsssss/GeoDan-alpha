@@ -29,6 +29,13 @@ int main() {
     if (!clipped.valid() || clipped.left != 0.0 || clipped.right != 20.0) return 5;
     if (rec::intersectsCapture({-20.0, 10.0, 5.0, 20.0}, 360, 1080) == false) return 6;
     if (rec::intersectsCapture({-20.0, 10.0, -1.0, 20.0}, 360, 1080)) return 7;
+    // A37: an unclassified object marks the frame only when on screen or of unknown position.
+    if (!rec::unclassifiedMarksFrame({100.0, 100.0, 130.0, 130.0}, 360, 1080)) return 20;   // on screen
+    if (!rec::unclassifiedMarksFrame({-20.0, 10.0, 5.0, 20.0}, 360, 1080)) return 21;       // partly on screen
+    if (rec::unclassifiedMarksFrame({5000.0, 100.0, 5030.0, 130.0}, 360, 1080)) return 22;  // far ahead
+    if (rec::unclassifiedMarksFrame({-90.0, 100.0, -60.0, 130.0}, 360, 1080)) return 23;    // behind
+    if (rec::unclassifiedMarksFrame({100.0, 4000.0, 130.0, 4030.0}, 360, 1080)) return 24;  // far above
+    if (!rec::unclassifiedMarksFrame({}, 360, 1080)) return 25;                              // unmappable: unknown
 
     rec::FrameGeometry frame;
     frame.sequence = 17;
