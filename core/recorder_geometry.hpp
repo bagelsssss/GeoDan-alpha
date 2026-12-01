@@ -153,6 +153,15 @@ inline bool intersectsCapture(const CaptureBounds& bounds, std::uint32_t width,
            bounds.top < static_cast<double>(height);
 }
 
+// BUGLOG A37. An object of a type the recorder cannot classify makes the frame unsupported only
+// when it can matter to that frame: its capture-space bounds touch the capture, or the bounds
+// could not be mapped (unknown is never treated as harmless). An unclassified object far away
+// in the level must not reject every frame.
+inline bool unclassifiedMarksFrame(const CaptureBounds& bounds, std::uint32_t width,
+                                   std::uint32_t height) {
+    return !bounds.valid() || intersectsCapture(bounds, width, height);
+}
+
 // One sentinel row per frame makes even empty/unsupported frames explicit.
 // Entity rows carry axis-aligned envelopes of the source collision geometry.
 // For rotated/circular shapes these envelopes are conservative, not exact.

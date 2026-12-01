@@ -161,6 +161,42 @@ int main() {
                        "histogram_in_old_schema"));
     }
 
+    // Schema v3 (A27): the solid clearance record. The test session has no level_objects.csv, so
+    // solids were not recorded as measured; a measured record round-trips; older files carry none.
+    {
+        assert(built.schemaVersion == 3 && built.solidsKnown && built.solidStatus == "missing");
+        assert(built.solidBindingFrames == 0 && built.solidCount == 0);
+        assert(text.find("\"solid_clearance\": {\"status\": \"missing\", \"binding_frames\": 0, \"solids\": 0}") != std::string::npos);
+        assert(back->solidsKnown && back->solidStatus == "missing");
+
+        CaseFile m = built;
+        m.solidStatus = "measured"; m.solidBindingFrames = 12; m.solidCount = 340;
+        const auto mt = caseFileJson(m);
+        const auto mp = parseCaseFile(mt, error);
+        assert(mp && mp->solidsKnown && mp->solidStatus == "measured" && mp->solidBindingFrames == 12 && mp->solidCount == 340);
+
+        // Version 1 and 2 files have no record, read as not recorded, and may not carry one.
+        for (std::uint32_t version : {1u, 2u}) {
+            CaseFile old = built;
+            old.schemaVersion = version;
+            const auto oldText = caseFileJson(old);
+            assert(oldText.find("solid_clearance") == std::string::npos);
+            const auto parsed = parseCaseFile(oldText, error);
+            assert(parsed && parsed->schemaVersion == version && !parsed->solidsKnown && parsed->solidStatus == "missing");
+            assert(rejects(replaceOnce(oldText, "\"end_screen_inputs\": ", "\"solid_clearance\": {\"status\": \"missing\", \"binding_frames\": 0, \"solids\": 0}, \"end_screen_inputs\": "),
+                           "solid_clearance_in_old_schema"));
+        }
+
+        // Corruptions are each rejected for their own reason.
+        const std::string good = "\"solid_clearance\": {\"status\": \"missing\", \"binding_frames\": 0, \"solids\": 0}";
+        assert(rejects(replaceOnce(text, good, "\"x\": 0"), "bad_solid_clearance"));
+        assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"great\", \"binding_frames\": 0, \"solids\": 0}"), "bad_solid_clearance"));
+        assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"missing\", \"binding_frames\": 0}"), "bad_solid_clearance"));
+        assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"unsupported\", \"binding_frames\": 5, \"solids\": 0}"), "solid_frames_without_measurement"));
+        assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"measured\", \"binding_frames\": 0, \"solids\": 0}"), "solid_measured_without_solids"));
+        assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"measured\", \"binding_frames\": 9999, \"solids\": 3}"), "solid_frames_exceed_analyzed"));
+    }
+
     // A metric that is not measured is null, and a measured value survives exactly.
     {
         CaseFile c = built;
@@ -197,7 +233,7 @@ int main() {
     // Validation: each corruption is rejected for its own reason.
     assert(rejects("not json", "json_bad_literal_at_0"));
     assert(rejects("[1]", "not_an_object"));
-    assert(rejects(replaceOnce(text, "\"schema_version\": 2", "\"schema_version\": 3"), "unsupported_schema_version"));
+    assert(rejects(replaceOnce(text, "\"schema_version\": 3", "\"schema_version\": 4"), "unsupported_schema_version"));
     assert(rejects(replaceOnce(text, "geodan_case_file", "other"), "wrong_kind"));
     assert(rejects(replaceOnce(text, "\"level\": \"trusted\"", "\"level\": \"great\""), "bad_verdict_level"));
     assert(rejects(replaceOnce(text, "\"level\": \"trusted\"", "\"level\": \"rejected\""), "verdict_contradicts_findings"));
@@ -256,7 +292,7 @@ int main() {
         const fs::path savedV1 = root / "saved_case_v1.json";
         { std::ofstream out(savedV1, std::ios::binary); out << caseFileJson(v1); }
         const auto loadedV1 = loadCaseInput(savedV1);
-        assert(loadedV1.schemaVersion == 1 && !loadedV1.sections[0].histogramKnown);
+        assert(loadedV1.schemaVersion == 1 && !loadedV1.sections[0].histogramKnown && !loadedV1.solidsKnown);
 
         // Unreadable content is a rejected case that says why; a missing .json file goes to the
         // session reader, which also rejects it.

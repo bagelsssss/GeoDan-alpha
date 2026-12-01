@@ -28,9 +28,11 @@
 
 namespace geodan::core::casefile {
 
-// Version 2 adds the per-section clearance histogram. Version 1 files still read; their
-// sections have no histogram (histogramKnown is false).
-inline constexpr std::uint32_t kSchemaVersion = 2;
+// Version 2 adds the per-section clearance histogram. Version 3 adds the session's solid
+// clearance record (A27): whether the gaps to solid blocks were measured, how many frames they
+// decided, and how many solids were used. Older files still read; they report solids as not
+// recorded (solidsKnown is false) and a section's histogram as absent in version 1.
+inline constexpr std::uint32_t kSchemaVersion = 3;
 inline constexpr std::uint32_t kOldestReadableSchemaVersion = 1;
 inline constexpr const char* kKind = "geodan_case_file";
 
@@ -73,6 +75,12 @@ struct CaseFile {
     bool dualMode = false;
     std::uint64_t framesTotal = 0, framesAnalyzed = 0, endScreenFrames = 0, endScreenInputs = 0;
     std::uint64_t framesUnsupported = 0;               // frames with no usable hitbox geometry
+    // Solid-block clearance (version 3). Status is measured, unsupported or missing. A file from
+    // before version 3 has solidsKnown false: its clearance came from hazards alone.
+    bool solidsKnown = false;
+    std::string solidStatus = "missing";
+    std::uint64_t solidBindingFrames = 0;              // frames whose clearance a solid decided
+    std::uint64_t solidCount = 0;                      // solids read from level_objects.csv
     // Verdict on the evidence.
     std::string verdict = "rejected";                  // trusted, degraded or rejected
     std::vector<Finding> findings;
@@ -131,6 +139,10 @@ inline CaseFile buildCaseFile(const std::filesystem::path& session, const verdic
     out.endScreenFrames = result->endScreenFrames;
     out.endScreenInputs = result->endScreenInputs;
     out.framesUnsupported = result->unsupportedFrames;
+    out.solidsKnown = true;
+    out.solidStatus = result->solidStatus;
+    out.solidBindingFrames = result->solidBindingFrames;
+    out.solidCount = result->solidSolids;
     out.presses = result->playerPressCount;
     out.releases = result->playerReleaseCount;
     out.motionKnown = result->motionKnown;
@@ -215,7 +227,11 @@ inline std::string caseFileJson(const CaseFile& c) {
       << "    \"frames_analyzed\": " << c.framesAnalyzed << ",\n"
       << "    \"frames_unsupported\": " << c.framesUnsupported << ",\n"
       << "    \"end_screen_frames\": " << c.endScreenFrames << ",\n"
-      << "    \"end_screen_inputs\": " << c.endScreenInputs << "\n  },\n";
+      << "    \"end_screen_inputs\": " << c.endScreenInputs;
+    if (c.schemaVersion >= 3)
+        o << ",\n    \"solid_clearance\": {\"status\": \"" << c.solidStatus << "\", \"binding_frames\": "
+          << c.solidBindingFrames << ", \"solids\": " << c.solidCount << "}";
+    o << "\n  },\n";
     o << "  \"verdict\": {\n    \"level\": \"" << c.verdict << "\",\n    \"findings\": [";
     for (std::size_t i = 0; i < c.findings.size(); ++i) {
         const auto& f = c.findings[i];
@@ -342,6 +358,20 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
         !getU64(*session, "frames_analyzed", c.framesAnalyzed) || !getU64(*session, "frames_unsupported", c.framesUnsupported) || !getU64(*session, "end_screen_frames", c.endScreenFrames) ||
         !getU64(*session, "end_screen_inputs", c.endScreenInputs))
         return fail("bad_session_field");
+    // The solid clearance record is required from version 3 on and absent before.
+    if (c.schemaVersion >= 3) {
+        const json::Value* solid = nullptr;
+        if (!getObject(*session, "solid_clearance", solid) || !getString(*solid, "status", c.solidStatus) ||
+            !oneOf(c.solidStatus, {"measured", "unsupported", "missing"}) ||
+            !getU64(*solid, "binding_frames", c.solidBindingFrames) || !getU64(*solid, "solids", c.solidCount))
+            return fail("bad_solid_clearance");
+        if (c.solidStatus != "measured" && c.solidBindingFrames != 0) return fail("solid_frames_without_measurement");
+        if (c.solidStatus == "measured" && c.solidCount == 0) return fail("solid_measured_without_solids");
+        if (c.solidBindingFrames > c.framesAnalyzed) return fail("solid_frames_exceed_analyzed");
+        c.solidsKnown = true;
+    } else if (session->find("solid_clearance")) {
+        return fail("solid_clearance_in_old_schema");
+    }
 
     const json::Value* verdictObj = nullptr;
     if (!getObject(root, "verdict", verdictObj)) return fail("missing_verdict");

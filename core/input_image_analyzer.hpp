@@ -8,7 +8,9 @@
 #include "image_parser.hpp"
 #include "input_motion_check.hpp"
 #include "input_session.hpp"
+#include "level_objects.hpp"
 #include "recorder_drops.hpp"
+#include "solid_clearance.hpp"
 
 #include <algorithm>
 #include <array>
@@ -108,6 +110,12 @@ struct Result {
     // lethal hazard can do that, so it is the spawn spike (the level's cheat check). Their
     // entity ids (object-array index + 1, stable for the session) are ignored for the whole run.
     std::vector<std::uint64_t> ignoredSpawnHazardIds;
+    // A27: solid blocks are measured when level_objects.csv, the player's states and a pixel
+    // scale are all available. "measured", or "missing" (no usable level_objects.csv or states) or
+    // "unsupported" (level_objects.csv holds no solid, or no scale could be fitted).
+    std::string solidStatus = "missing";
+    std::uint64_t solidBindingFrames = 0;   // frames whose clearance came from a solid, not a hazard
+    std::uint64_t solidSolids = 0;          // solids taken from level_objects.csv
     image_parser::ClearanceStatistics clearance;
     std::vector<Block> blocks;
     std::vector<Section> sections;
@@ -171,6 +179,48 @@ inline bool statesHavePlayer2(const std::filesystem::path& path) {
         if (index < fields.size() && !fields[index].empty()) return true;
     }
     return false;
+}
+
+// Player positions by sequence from states.csv (world_x, world_y, upside_down; player 2 from
+// world_x_p2 and world_y_p2). Empty when the file or its position columns are missing.
+inline std::unordered_map<std::uint64_t, std::array<solids::Pose, 2>> readStatePoses(
+        const std::filesystem::path& path) {
+    std::unordered_map<std::uint64_t, std::array<solids::Pose, 2>> out;
+    std::string text;
+    if (!readText(path, text)) return out;
+    std::istringstream lines(text);
+    std::string line;
+    if (!std::getline(lines, line)) return out;
+    const auto header = splitCsvLine(line);
+    const auto columnOf = [&](const char* name) -> std::optional<std::size_t> {
+        const auto it = std::find(header.begin(), header.end(), name);
+        if (it == header.end()) return std::nullopt;
+        return static_cast<std::size_t>(std::distance(header.begin(), it));
+    };
+    const auto sequence = columnOf("sequence");
+    const auto x1 = columnOf("world_x"), y1 = columnOf("world_y");
+    if (!sequence || !x1 || !y1) return out;
+    const auto flipped = columnOf("upside_down");
+    const auto x2 = columnOf("world_x_p2"), y2 = columnOf("world_y_p2");
+    const auto number = [](const std::vector<std::string>& f, std::size_t i, double& v) {
+        if (i >= f.size() || f[i].empty()) return false;
+        char* end = nullptr;
+        v = std::strtod(f[i].c_str(), &end);
+        return end != f[i].c_str() && std::isfinite(v);
+    };
+    while (std::getline(lines, line)) {
+        const auto f = splitCsvLine(line);
+        double seq = 0.0;
+        if (!number(f, *sequence, seq) || seq < 0.0) continue;
+        std::array<solids::Pose, 2> poses;
+        double v = 0.0;
+        const bool flip = flipped && *flipped < f.size() && f[*flipped] == "1";
+        if (number(f, *x1, poses[0].x) && number(f, *y1, poses[0].y)) { poses[0].valid = true; poses[0].upsideDown = flip; }
+        if (x2 && y2 && number(f, *x2, poses[1].x) && number(f, *y2, poses[1].y)) { poses[1].valid = true; poses[1].upsideDown = flip; }
+        (void)v;
+        out[static_cast<std::uint64_t>(seq)] = poses;
+    }
+    return out;
 }
 
 // Checks the v2 manifest contract and returns the frame rate and size it declares.
@@ -344,6 +394,37 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         return std::find(result.ignoredSpawnHazardIds.begin(), result.ignoredSpawnHazardIds.end(), id)
                != result.ignoredSpawnHazardIds.end();
     };
+    // A27: solid blocks from level_objects.csv, with the pixel scale fitted from the hazards that
+    // are in both files.
+    std::vector<solids::Solid> solidList;
+    std::optional<double> pixelsPerUnit;
+    std::unordered_map<std::uint64_t, std::array<solids::Pose, 2>> poseBySequence;
+    {
+        std::string objectsText, objectsError;
+        auto objects = readText(session / "level_objects.csv", objectsText)
+            ? level::parseLevelObjectsCsv(objectsText, objectsError) : std::nullopt;
+        poseBySequence = readStatePoses(session / "states.csv");
+        if (objects && !poseBySequence.empty()) {
+            solidList = solids::collectSolids(*objects);
+            result.solidSolids = solidList.size();
+            std::unordered_map<std::uint64_t, const level::LevelObject*> byId;
+            for (const auto& o : *objects) byId[o.index] = &o;
+            std::vector<solids::ScalePair> pairs;
+            for (std::size_t i = 0; i < active && pairs.size() < 400; ++i) {
+                if (byIndex[i]->status == image_parser::GeometryStatus::Unsupported) continue;
+                for (const auto& e : byIndex[i]->entities) {
+                    if (e.kind != image_parser::EntityKind::Hazard) continue;
+                    const auto it = byId.find(e.id);
+                    if (it == byId.end() || !it->second->outerBox) continue;
+                    pairs.push_back({e.bounds.right - e.bounds.left, it->second->outerBox->maxX - it->second->outerBox->minX});
+                }
+            }
+            pixelsPerUnit = solids::fitPixelsPerUnit(std::move(pairs));
+            result.solidStatus = (!solidList.empty() && pixelsPerUnit) ? "measured" : "unsupported";
+        }
+    }
+    const bool solidsOn = result.solidStatus == "measured";
+
     for (std::size_t i = 0; i < active; ++i) {
         const auto& g = *byIndex[i];
         if (g.status == image_parser::GeometryStatus::Unsupported) { ++result.unsupportedFrames; continue; }
@@ -355,15 +436,31 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
                 hazards.push_back(&e.bounds);
         }
         if (players.empty()) continue;
-        if (hazards.empty()) { framePlayerOnly[i] = true; continue; }
         double closest = std::numeric_limits<double>::infinity();
         for (const auto* p : players)
             for (const auto* h : hazards)
                 closest = std::min(closest, image_parser::rectangleClearance(*p, *h) * scale);
-        if (std::isfinite(closest)) {
-            frameClearance[i] = closest;
-            allClearances.push_back(closest);
+        // A27: the nearest solid that can kill the player, in the same reference pixels.
+        bool solidBinds = false;
+        if (solidsOn) {
+            const auto poses = poseBySequence.find((*frames)[i].sequence);
+            if (poses != poseBySequence.end()) {
+                for (std::size_t k = 0; k < players.size() && k < 2; ++k) {
+                    const auto& r = *players[k];
+                    const auto gap = solids::nearestThreatGap(solidList, poses->second[k],
+                                                              (r.right - r.left) / 2.0 / *pixelsPerUnit,
+                                                              (r.bottom - r.top) / 2.0 / *pixelsPerUnit);
+                    if (gap && *gap * *pixelsPerUnit * scale < closest) {
+                        closest = *gap * *pixelsPerUnit * scale;
+                        solidBinds = true;
+                    }
+                }
+            }
         }
+        if (!std::isfinite(closest)) { if (hazards.empty()) framePlayerOnly[i] = true; continue; }
+        frameClearance[i] = closest;
+        allClearances.push_back(closest);
+        if (solidBinds) ++result.solidBindingFrames;
     }
     result.clearance = image_parser::clearanceStatistics(allClearances,
                                                          result.unsupportedFrames > 0);
