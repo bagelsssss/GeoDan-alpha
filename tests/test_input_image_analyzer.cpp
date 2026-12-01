@@ -469,6 +469,34 @@ int main() {
         assert(std::abs(only->clearance.meanPx.value - 2.0) < 1e-9);
     }
 
+    // A29: the outer player box, when recorded, is what hazards are measured from. Inner 0..10,
+    // outer 0..12 (hazard at 13): clearance 1 instead of 3. Solids still use the inner box.
+    assert(good->hazardBox() == "inner" && good->hazardBoxOuterFrames == 0 && good->hazardBoxInnerFrames > 0);
+    {
+        const auto rewrite = [&](const char* name, bool allFrames) {
+            writeSession(root / name, true, true);
+            std::ifstream in(root / name / "hitboxes.csv");
+            std::string line, out;
+            while (std::getline(in, line)) {
+                out += line + "\n";
+                const auto at = line.find(",player,1,0,0,10,10");
+                if (at != std::string::npos) {
+                    const auto seq = std::stoi(line.substr(0, line.find(',')));
+                    if (allFrames || seq < 150) out += line.substr(0, at) + ",player_outer,1,0,0,12,10\n";
+                }
+            }
+            std::ofstream(root / name / "hitboxes.csv") << out;
+        };
+        rewrite("outer_all", true);
+        const auto all = ii_analyzer::analyzeSession(root / "outer_all", error);
+        assert(all && all->hazardBox() == "outer" && all->hazardBoxInnerFrames == 0);
+        assert(std::abs(all->clearance.meanPx.value - 1.0) < 1e-9);
+
+        rewrite("outer_some", false);
+        const auto some = ii_analyzer::analyzeSession(root / "outer_some", error);
+        assert(some && some->hazardBox() == "mixed" && some->hazardBoxOuterFrames > 0 && some->hazardBoxInnerFrames > 0);
+    }
+
     std::puts("I/I Analyzer v2 tests passed");
     return 0;
 }

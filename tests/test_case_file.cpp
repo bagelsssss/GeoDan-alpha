@@ -164,7 +164,7 @@ int main() {
     // Schema v3 (A27): the solid clearance record. The test session has no level_objects.csv, so
     // solids were not recorded as measured; a measured record round-trips; older files carry none.
     {
-        assert(built.schemaVersion == 3 && built.solidsKnown && built.solidStatus == "missing");
+        assert(built.schemaVersion == 4 && built.solidsKnown && built.solidStatus == "missing");
         assert(built.solidBindingFrames == 0 && built.solidCount == 0);
         assert(text.find("\"solid_clearance\": {\"status\": \"missing\", \"binding_frames\": 0, \"solids\": 0}") != std::string::npos);
         assert(back->solidsKnown && back->solidStatus == "missing");
@@ -176,7 +176,7 @@ int main() {
         assert(mp && mp->solidsKnown && mp->solidStatus == "measured" && mp->solidBindingFrames == 12 && mp->solidCount == 340);
 
         // Version 1 and 2 files have no record, read as not recorded, and may not carry one.
-        for (std::uint32_t version : {1u, 2u}) {
+        for (std::uint32_t version : {1u, 2u}) {   // no solid record before version 3
             CaseFile old = built;
             old.schemaVersion = version;
             const auto oldText = caseFileJson(old);
@@ -195,6 +195,31 @@ int main() {
         assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"unsupported\", \"binding_frames\": 5, \"solids\": 0}"), "solid_frames_without_measurement"));
         assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"measured\", \"binding_frames\": 0, \"solids\": 0}"), "solid_measured_without_solids"));
         assert(rejects(replaceOnce(text, good, "\"solid_clearance\": {\"status\": \"measured\", \"binding_frames\": 9999, \"solids\": 3}"), "solid_frames_exceed_analyzed"));
+    }
+
+    // Schema v4 (A29): which player box hazard clearance came from.
+    {
+        assert(built.hazardBoxKnown && built.hazardBox == "inner");   // the test session has no outer rows
+        assert(text.find("\"hazard_box\": \"inner\"") != std::string::npos);
+        assert(back->hazardBoxKnown && back->hazardBox == "inner");
+        for (const char* name : {"outer", "mixed"}) {
+            CaseFile h = built;
+            h.hazardBox = name;
+            const auto parsed = parseCaseFile(caseFileJson(h), error);
+            assert(parsed && parsed->hazardBoxKnown && parsed->hazardBox == name);
+        }
+        for (std::uint32_t version : {1u, 2u, 3u}) {
+            CaseFile old = built;
+            old.schemaVersion = version;
+            const auto oldText = caseFileJson(old);
+            assert(oldText.find("hazard_box") == std::string::npos);
+            const auto parsed = parseCaseFile(oldText, error);
+            assert(parsed && !parsed->hazardBoxKnown && parsed->hazardBox == "inner");
+            assert(rejects(replaceOnce(oldText, "\"end_screen_inputs\": ", "\"hazard_box\": \"inner\", \"end_screen_inputs\": "),
+                           "hazard_box_in_old_schema"));
+        }
+        assert(rejects(replaceOnce(text, "\"hazard_box\": \"inner\"", "\"hazard_box\": \"both\""), "bad_hazard_box"));
+        assert(rejects(replaceOnce(text, ",\n    \"hazard_box\": \"inner\"", ""), "bad_hazard_box"));
     }
 
     // A metric that is not measured is null, and a measured value survives exactly.
@@ -233,7 +258,7 @@ int main() {
     // Validation: each corruption is rejected for its own reason.
     assert(rejects("not json", "json_bad_literal_at_0"));
     assert(rejects("[1]", "not_an_object"));
-    assert(rejects(replaceOnce(text, "\"schema_version\": 3", "\"schema_version\": 4"), "unsupported_schema_version"));
+    assert(rejects(replaceOnce(text, "\"schema_version\": 4", "\"schema_version\": 5"), "unsupported_schema_version"));
     assert(rejects(replaceOnce(text, "geodan_case_file", "other"), "wrong_kind"));
     assert(rejects(replaceOnce(text, "\"level\": \"trusted\"", "\"level\": \"great\""), "bad_verdict_level"));
     assert(rejects(replaceOnce(text, "\"level\": \"trusted\"", "\"level\": \"rejected\""), "verdict_contradicts_findings"));

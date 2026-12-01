@@ -32,7 +32,10 @@ namespace geodan::core::casefile {
 // clearance record (A27): whether the gaps to solid blocks were measured, how many frames they
 // decided, and how many solids were used. Older files still read; they report solids as not
 // recorded (solidsKnown is false) and a section's histogram as absent in version 1.
-inline constexpr std::uint32_t kSchemaVersion = 3;
+// Version 4 adds session.hazard_box: which player box hazard clearance was measured from (A29).
+// outer: every frame with hazards used the recorded outer box; inner: the inner box (a recording
+// from before A29); mixed: both. Older files read as inner with hazardBoxKnown false.
+inline constexpr std::uint32_t kSchemaVersion = 4;
 inline constexpr std::uint32_t kOldestReadableSchemaVersion = 1;
 inline constexpr const char* kKind = "geodan_case_file";
 
@@ -78,6 +81,8 @@ struct CaseFile {
     // Solid-block clearance (version 3). Status is measured, unsupported or missing. A file from
     // before version 3 has solidsKnown false: its clearance came from hazards alone.
     bool solidsKnown = false;
+    bool hazardBoxKnown = false;                       // version 4
+    std::string hazardBox = "inner";                  // outer, inner or mixed
     std::string solidStatus = "missing";
     std::uint64_t solidBindingFrames = 0;              // frames whose clearance a solid decided
     std::uint64_t solidCount = 0;                      // solids read from level_objects.csv
@@ -140,6 +145,8 @@ inline CaseFile buildCaseFile(const std::filesystem::path& session, const verdic
     out.endScreenInputs = result->endScreenInputs;
     out.framesUnsupported = result->unsupportedFrames;
     out.solidsKnown = true;
+    out.hazardBoxKnown = true;
+    out.hazardBox = result->hazardBox();
     out.solidStatus = result->solidStatus;
     out.solidBindingFrames = result->solidBindingFrames;
     out.solidCount = result->solidSolids;
@@ -231,6 +238,7 @@ inline std::string caseFileJson(const CaseFile& c) {
     if (c.schemaVersion >= 3)
         o << ",\n    \"solid_clearance\": {\"status\": \"" << c.solidStatus << "\", \"binding_frames\": "
           << c.solidBindingFrames << ", \"solids\": " << c.solidCount << "}";
+    if (c.schemaVersion >= 4) o << ",\n    \"hazard_box\": \"" << c.hazardBox << "\"";
     o << "\n  },\n";
     o << "  \"verdict\": {\n    \"level\": \"" << c.verdict << "\",\n    \"findings\": [";
     for (std::size_t i = 0; i < c.findings.size(); ++i) {
@@ -371,6 +379,13 @@ inline std::optional<CaseFile> parseCaseFile(const std::string& text, std::strin
         c.solidsKnown = true;
     } else if (session->find("solid_clearance")) {
         return fail("solid_clearance_in_old_schema");
+    }
+    if (c.schemaVersion >= 4) {
+        if (!getString(*session, "hazard_box", c.hazardBox) || !oneOf(c.hazardBox, {"outer", "inner", "mixed"}))
+            return fail("bad_hazard_box");
+        c.hazardBoxKnown = true;
+    } else if (session->find("hazard_box")) {
+        return fail("hazard_box_in_old_schema");
     }
 
     const json::Value* verdictObj = nullptr;

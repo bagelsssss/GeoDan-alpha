@@ -18,7 +18,9 @@ namespace geodan::core::recorder {
 
 enum class CapturePhase { StartIdle, ActiveGameplay, Paused, Respawn, Transition, Unknown };
 enum class GeometryStatus { Valid, Unsupported };
-enum class GeometryEntityKind { Player, Hazard };
+// PlayerOuter (A29) is the player's outer box (getObjectRect()), written beside the inner Player
+// box with the same id. Hazards are measured against it; the inner box is the lethal one for solids.
+enum class GeometryEntityKind { Player, Hazard, PlayerOuter };
 
 struct CapturePoint {
     double x = 0.0;
@@ -113,7 +115,12 @@ inline constexpr std::string_view geometryStatusName(GeometryStatus status) {
 }
 
 inline constexpr std::string_view geometryEntityName(GeometryEntityKind kind) {
-    return kind == GeometryEntityKind::Player ? "player" : "hazard";
+    switch (kind) {
+        case GeometryEntityKind::Player: return "player";
+        case GeometryEntityKind::PlayerOuter: return "player_outer";
+        case GeometryEntityKind::Hazard: break;
+    }
+    return "hazard";
 }
 
 inline CaptureBounds boundsFromWorldPoints(const std::vector<CapturePoint>& points,

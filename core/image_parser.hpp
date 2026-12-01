@@ -31,7 +31,7 @@ inline constexpr double kReferenceCaptureWidth = 360.0;
 enum class SessionStatus { Recording, Complete, Incomplete, Error, Invalid };
 enum class Phase { StartIdle, ActiveGameplay, Paused, Respawn, Transition, Unknown };
 enum class GeometryStatus { Valid, Unsupported };
-enum class EntityKind { Frame, Player, Hazard };
+enum class EntityKind { Frame, Player, Hazard, PlayerOuter };
 enum class EvidenceStatus { Measured, Unsupported, Missing };
 
 struct Manifest {
@@ -367,7 +367,7 @@ inline std::optional<std::vector<GeometryFrame>> readGeometryCsv(
                 error = "invalid_frame_geometry_sentinel"; return {};
             }
             sentinelSeen[sequence] = true;
-        } else if (f[3] == "player" || f[3] == "hazard") {
+        } else if (f[3] == "player" || f[3] == "hazard" || f[3] == "player_outer") {
             std::uint64_t id = 0;
             if (!parseUnsigned(f[4], id)) { error = "invalid_geometry_entity_id"; return {}; }
             Rect rect;
@@ -379,7 +379,8 @@ inline std::optional<std::vector<GeometryFrame>> readGeometryCsv(
                 rect.bottom = std::stod(f[8], &used); if (used != f[8].size()) throw std::invalid_argument("bottom");
             } catch (...) { error = "invalid_geometry_coordinate"; return {}; }
             if (!rect.valid()) { error = "invalid_geometry_rectangle"; return {}; }
-            const auto kind = f[3] == "player" ? EntityKind::Player : EntityKind::Hazard;
+            const auto kind = f[3] == "player" ? EntityKind::Player
+                            : f[3] == "player_outer" ? EntityKind::PlayerOuter : EntityKind::Hazard;
             if (std::any_of(frame.entities.begin(), frame.entities.end(), [&](const auto& entity) {
                     return entity.kind == kind && entity.id == id;
                 })) { error = "duplicate_geometry_entity"; return {}; }

@@ -75,6 +75,14 @@ inline void addPlayer(rec::FrameGeometry& frame, PlayerObject* player,
     const auto clipped = rec::clipToCapture(bounds, transform.width, transform.height);
     if (clipped.valid())
         frame.entities.push_back({rec::GeometryEntityKind::Player, playerId, clipped});
+
+    // A29: the outer box too. Hazards are probably tested against it, so clearance to hazards is
+    // measured from it. A missing or invalid outer box is not an error: analysis falls back to the
+    // inner box and says so.
+    const auto outerBounds = mapObjectLayerRect(player->getObjectRect(), objectLayer, transform);
+    const auto outerClipped = rec::clipToCapture(outerBounds, transform.width, transform.height);
+    if (outerClipped.valid())
+        frame.entities.push_back({rec::GeometryEntityKind::PlayerOuter, playerId, outerClipped});
 }
 
 inline rec::FrameGeometry snapshotGeometry(

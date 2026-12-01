@@ -49,6 +49,14 @@ int main() {
     if (text.find("17,active_gameplay,valid,frame,,,,,") != 0) return 9;
     if (text.find("17,active_gameplay,valid,player,1,170,530,190,550") == std::string::npos) return 10;
 
+    // A29: the outer player box is written as its own entity kind, with the player's id.
+    frame.entities.push_back({rec::GeometryEntityKind::PlayerOuter, 1, {160, 520, 200, 560}});
+    if (!frame.valid()) return 16;   // same id as the inner box is allowed: the kind differs
+    std::ostringstream csv2;
+    if (!rec::writeGeometryCsvFrame(csv2, frame)) return 17;
+    if (csv2.str().find("17,active_gameplay,valid,player_outer,1,160,520,200,560") == std::string::npos) return 18;
+    frame.entities.pop_back();
+
     frame.entities.push_back({rec::GeometryEntityKind::Hazard, 42, {230, 530, 240, 550}});
     if (frame.valid()) return 11; // duplicate type/id in one frame
     frame.entities.back().id = 43;

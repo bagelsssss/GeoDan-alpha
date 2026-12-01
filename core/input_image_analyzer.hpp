@@ -113,6 +113,13 @@ struct Result {
     // A27: solid blocks are measured when level_objects.csv, the player's states and a pixel
     // scale are all available. "measured", or "missing" (no usable level_objects.csv or states) or
     // "unsupported" (level_objects.csv holds no solid, or no scale could be fitted).
+    // A29: which player box hazard clearance was measured from. Frames with hazards are counted
+    // by whether every player had a recorded outer box. hazardBox() names the result.
+    std::uint64_t hazardBoxOuterFrames = 0, hazardBoxInnerFrames = 0;
+    std::string hazardBox() const {
+        if (hazardBoxOuterFrames == 0) return "inner";
+        return hazardBoxInnerFrames == 0 ? "outer" : "mixed";
+    }
     std::string solidStatus = "missing";
     std::uint64_t solidBindingFrames = 0;   // frames whose clearance came from a solid, not a hazard
     std::uint64_t solidSolids = 0;          // solids taken from level_objects.csv
@@ -430,14 +437,26 @@ inline std::optional<Result> analyzeSession(const std::filesystem::path& session
         if (g.status == image_parser::GeometryStatus::Unsupported) { ++result.unsupportedFrames; continue; }
         if (g.phase != image_parser::Phase::ActiveGameplay) { ++result.inactiveFrames; continue; }
         std::vector<const image_parser::Rect*> players, hazards;
+        std::vector<const image_parser::Rect*> hazardBoxes;   // A29: outer box per player when recorded
+        std::vector<std::uint64_t> playerIds;
         for (const auto& e : g.entities) {
-            if (e.kind == image_parser::EntityKind::Player) players.push_back(&e.bounds);
+            if (e.kind == image_parser::EntityKind::Player) { players.push_back(&e.bounds); playerIds.push_back(e.id); }
             if (e.kind == image_parser::EntityKind::Hazard && !ignoredSpawnHazard(e.id))
                 hazards.push_back(&e.bounds);
         }
         if (players.empty()) continue;
+        bool allOuter = true;
+        for (std::size_t k = 0; k < players.size(); ++k) {
+            const image_parser::Rect* box = players[k];
+            bool outer = false;
+            for (const auto& e : g.entities)
+                if (e.kind == image_parser::EntityKind::PlayerOuter && e.id == playerIds[k]) { box = &e.bounds; outer = true; break; }
+            hazardBoxes.push_back(box);
+            allOuter = allOuter && outer;
+        }
+        if (!hazards.empty()) { if (allOuter) ++result.hazardBoxOuterFrames; else ++result.hazardBoxInnerFrames; }
         double closest = std::numeric_limits<double>::infinity();
-        for (const auto* p : players)
+        for (const auto* p : hazardBoxes)
             for (const auto* h : hazards)
                 closest = std::min(closest, image_parser::rectangleClearance(*p, *h) * scale);
         // A27: the nearest solid that can kill the player, in the same reference pixels.

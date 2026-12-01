@@ -109,6 +109,11 @@ One row per captured frame, written by `core/recorder_state_log.hpp`. It is not 
 | `world_x`, `world_y` | Player 1 world position. Written with 9 significant digits, so a 32-bit float reads back exactly. Files recorded before 2026-11-30 have 6 significant digits (0.01 resolution from x = 1000, 0.1 from x = 10000); readers must not assume more precision than the file has. |
 | `mode_p2`, `world_x_p2`, `world_y_p2` | The same for player 2. Empty in a solo run. |
 
+
+### `hitboxes.csv` entity kinds
+
+`frame` (the sentinel row), `player`, `hazard` and, since A29, `player_outer`. `player` is the player's inner box (`getObjectRect(0.3, 0.3)`) and `player_outer` is the outer box (`getObjectRect()`), with the same id (1, or 2 in dual runs). Sessions recorded before A29 have no `player_outer` rows; the analyzer then measures hazard clearance from the inner box and the case file says `hazard_box: inner`. Clearance from the two boxes is not comparable (about 10.5 units, 17.7 px per side at the reference scale). Solids are measured from the inner box, the one the user's definition makes lethal on solids.
+
 ## `level_objects.csv`
 
 One file per session, written once at the start of a recording by the tools mod (`tools/src/recorder_geometry.hpp`, `snapshotLevelObjects`) and read by `core/level_objects.hpp`. It is the static geometry the trajectory simulator collides against: `hitboxes.csv` holds only the player and hazards, so solids were never recorded (BUGLOG A27). Sessions recorded before this file existed do not have it; every reader must treat it as optional.
