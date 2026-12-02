@@ -39,13 +39,13 @@ def pill(w,h,cx,cy,W,H,horizontal=True):
         half=(h-w)/2; py=np.clip(yy,cy-half,cy+half); dist=np.hypot(xx-cx,yy-py)
     return dist<=r
 def make_mark(kind,Hg,prof,dirv,ramp,F):
-    L=0.20*Hg; T=0.075*Hg; B=max(2.5,F*0.5)
+    L=0.25*Hg; T=0.10*Hg; B=max(2.5,F*0.5)
     Wc=(int(L+2*B)+8)*SS; Hc=Wc
     cx,cy=Wc/2,Hc/2
     if kind=='-':
         core=pill(L*SS,T*SS,cx,cy,Wc,Hc)
     else:
-        arm=L*1.2; Tp=T*0.85
+        arm=L*1.4; Tp=T*0.78
         core=pill(arm*SS,Tp*SS,cx,cy,Wc,Hc)|pill(Tp*SS,arm*SS,cx,cy,Wc,Hc)
     Ob=B*SS
     dist_out=ndi.distance_transform_edt(~core)
@@ -88,11 +88,11 @@ for f in files:
     cols=[np.nonzero(m[r])[0].max() for r in rows+my0] if len(rows) else [bb[2]]
     xr=int(max(cols))+1
     x0=xr+gap
-    CW=x0+2*mw+gap+4; CH=base.height
+    g2=int(0.07*Hg); CW=x0+2*mw+g2+4; CH=base.height
     def canvas(marks):
         c=Image.new('RGBA',(CW,CH),(0,0,0,0)); c.alpha_composite(base,(0,0))
         for i,mk in enumerate(marks):
-            c.alpha_composite(mk,(x0+i*(mw+gap),my0+(mh-mk.height)//2))
+            c.alpha_composite(mk,(x0+i*(mw+g2),my0+(mh-mk.height)//2))
         return c
     V={'mm':[minus,minus],'m':[minus],'':[],'p':[plus],'pp':[plus,plus]}
     manifest[f"{nn}_{name}"]={'glyph_h':Hg,'canvas':[CW,CH]}
