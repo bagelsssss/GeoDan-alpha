@@ -197,6 +197,8 @@ Deadlocked is a user-designated middle anchor at **6.50 (6th Dan Mid)**. Its raw
 
 Main skillset categories are Overall, Learny, Precision, and High CPS. The portable model selects the strongest explicit main-skillset evidence by positive-observation ratio; when no evidence is present, it reports Overall as the fallback. Sub-skillsets use the existing taxonomy (for example Circles/Wave, modes, timings, and other tags). Memory is intentionally excluded from sub-skillset output for this implementation phase. These classifiers consume evidence; they do not infer tags from unimplemented parser logic.
 
+A second, recording-based classifier for the owner's 29-tag AREDL vocabulary (gamemode carries, duals, length, speed, click rate) is in `core/skillset_tags.hpp`; see `docs/skillset-tagging.md`. It is not yet connected to this evidence model.
+
 The eventual score should use measured clearance distribution, timing-window burden, Nerves, input demand, and the easiest confirmed valid route. A harder swag route must never inflate the score; an easier route should reduce effective difficulty according to the difficulty-bearing gameplay it bypasses.
 
 ## Tests and limitations

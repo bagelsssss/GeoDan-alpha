@@ -233,3 +233,10 @@
 - Tests: the new suite passes; `gmsd_cli` builds with `-Wall -Wextra -Werror` (MinaCalc itself with `-w`). Steady-tap sanity runs and the four test-level sessions are in `docs/gmsd-prototype.md`.
 - Not done: comparison against the owner's estimates (real sessions are not in the repo); hazard-event encoding; mapping to the owner's scale; case file v5.
 - Not merged, not promoted.
+
+### 2026-12-02 — skillset tagging first cut (`workflow-claude/gmsd`)
+- Added: `core/skillset_tags.hpp`, `tests/test_skillset_tags.cpp`, `cli/skillset_cli.cpp`, `docs/skillset-tagging.md`; pointer in `docs/dan-analyzer-design.md`. No mod code, no change to `dan_analyzer_model.hpp` or the case file.
+- Owner decisions used: 29 tags (XL and XXL kept; version tags, Medium, Long, NONG out); Memory classifier dropped.
+- Tests: new suite passes; all 28 portable suites pass (`-Wall -Wextra -Werror`). The speed-class shares on session 6 were checked against an independent Python calculation (5.4 / 2.1 / 0.8 / 0.7 / 0.4 s). A first version counted stopped frames as slow play; the test run against session 6 caught it and the rule now drops frames under 100 units/s.
+- Not done: any threshold check (no rated levels with tag lists in the repo), XXL length unknown, no clearance- or rhythm-based tags, not wired into the case file.
+- Not merged, not promoted.
