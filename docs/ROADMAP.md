@@ -47,7 +47,7 @@ Prototype plan, in order:
 **Skillset tagging.** AREDL tags come from level structure (gamemode shares, speeds, gaps, memory), not from presses, so they are measured from what we already record: per-frame gamemode, speed, clearance and input rhythm. Gmsd's pattern shares add the rhythm side. Output: a main skillset and secondary skillsets with shares, in the case file. It needs your AREDL tag lists for the levels you rate, as the test set.
 
 **Tag vocabulary (fixed by the owner, 2026-12-02, from the AREDL tag filter).** The version tags (2.2 down to 1.5), Medium, Long and NONG are not used. Kept, 29 tags:
-- Length: XL, XXL.
+- Length: XL (2 to 3 minutes), XXL (3 minutes or more), one class per level (owner, 2026-12-02).
 - Structure and rhythm: 2P, Circles, Clicksync, Fast-Paced, Slow-Paced, Timings, Chokepoints, Unbalanced, High CPS, Flow, Nerve Control.
 - Reading and gimmicks: Learny, Memory, Gimmicky, Mirror, Bossfight.
 - Gamemodes: Cube, Ship, Ball, UFO, Wave, Robot, Spider.
@@ -143,4 +143,6 @@ Dropped by the owner on 2026-12-02: platformer ladders (every level stays analys
 - Phase 6 is dropped: no platformer, no Memory classifier, no Android.
 - Licences: MIT, Apache-2.0 and BSD may be used. EPL-2.0 is accepted for the Eclipse trajectory port (`tools/src/eclipse_*`, see `THIRD_PARTY_NOTICES.md`); those files stay under EPL-2.0 and the rest of the repo is not affected. MinaCalc is MIT, so Gmsd is allowed; its top-level LICENSE file still has to be checked when the code is fetched.
 - XL and XXL stay in the skillset tag list; version tags, Medium, Long and NONG are out.
+- Length tags: XL is 2 minutes up to 3, XXL is 3 minutes or more.
+- Badge art: the owner suggests redrawing the numeral and Greek-letter badges as vectors from the scaled-up sheet instead of shipping the screenshots. Not started; image making needs the owner's go-ahead first, and a traced copy is still derived from the source art, so the licence question is open until the source is checked or the designs are original.
 - The PC is not available for now; Phase 2 waits.
