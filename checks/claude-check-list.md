@@ -240,3 +240,10 @@
 - Tests: new suite passes; all 28 portable suites pass (`-Wall -Wextra -Werror`). The speed-class shares on session 6 were checked against an independent Python calculation (5.4 / 2.1 / 0.8 / 0.7 / 0.4 s). A first version counted stopped frames as slow play; the test run against session 6 caught it and the rule now drops frames under 100 units/s.
 - Not done: any threshold check (no rated levels with tag lists in the repo), XXL length unknown, no clearance- or rhythm-based tags, not wired into the case file.
 - Not merged, not promoted.
+
+### 2026-12-02 — macro bot input schedule (`workflow-claude/gmsd`)
+- Added: `core/macro_schedule.hpp`, `tests/test_macro_schedule.cpp`, `cli/macro_schedule_cli.cpp`, `docs/macro-bot-design.md`. No mod code.
+- Tests: new suite passes; all portable suites pass (`-Wall -Wextra -Werror`). The CLI ran on the four test sessions (max quantization 1.0 to 2.0 ms) and its schedule for session 3 matches `inputs.csv` by hand.
+- Found while reading the recorder hook (`tools/src/overlay.cpp`): single-player presses are logged with `player1 = 0`, the flag the game passes to `handleButton`. The replay must pass recorded flags back unchanged.
+- Not done: the replay hook (needs the PC), the clock offset between recorder time and the game's step counter, determinism checks.
+- Not merged, not promoted.
