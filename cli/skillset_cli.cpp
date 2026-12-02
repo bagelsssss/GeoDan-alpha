@@ -1,5 +1,5 @@
 // GeoDan skillset tagging CLI: prints carries and AREDL-style tags for a session folder.
-//   skillset_cli <session_folder> [--xxl SECONDS] [--json]
+//   skillset_cli <session_folder> [--json]
 // Needs frames.csv, states.csv and inputs.csv in the folder. Thresholds are provisional (core/skillset_tags.hpp).
 #include <cstdio>
 #include <cstdlib>
@@ -27,11 +27,10 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--json") json = true;
-        else if (a == "--xxl" && i + 1 < argc) th.xxlSeconds = std::strtod(argv[++i], nullptr);
-        else if (!a.empty() && a[0] != '-' && folder.empty()) folder = a;
-        else { std::fprintf(stderr, "usage: skillset_cli <session_folder> [--xxl SECONDS] [--json]\n"); return 2; }
+                else if (!a.empty() && a[0] != '-' && folder.empty()) folder = a;
+        else { std::fprintf(stderr, "usage: skillset_cli <session_folder> [--json]\n"); return 2; }
     }
-    if (folder.empty()) { std::fprintf(stderr, "usage: skillset_cli <session_folder> [--xxl SECONDS] [--json]\n"); return 2; }
+    if (folder.empty()) { std::fprintf(stderr, "usage: skillset_cli <session_folder> [--json]\n"); return 2; }
 
     std::string frames, states, inputs, error;
     if (!readFile(folder + "/frames.csv", frames) || !readFile(folder + "/states.csv", states) ||

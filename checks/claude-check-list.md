@@ -247,3 +247,4 @@
 - Found while reading the recorder hook (`tools/src/overlay.cpp`): single-player presses are logged with `player1 = 0`, the flag the game passes to `handleButton`. The replay must pass recorded flags back unchanged.
 - Not done: the replay hook (needs the PC), the clock offset between recorder time and the game's step counter, determinism checks.
 - Not merged, not promoted.
+- Update (same day, owner): XL is 2 minutes up to 3, XXL is 3 minutes or more, one class per level. `Thresholds::xxlSeconds` now defaults to 180 s; the `--xxl` CLI flag is gone. Test updated (200 s is XXL and not XL, 180 s is XXL, 130 s is XL, no XXL length configured leaves XXL not measured). XXL is no longer an open question.

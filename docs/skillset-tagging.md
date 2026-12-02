@@ -1,6 +1,6 @@
 # Skillset tagging (first cut, 2026-12-02)
 
-Status: portable classifier and CLI built; tests pass in the sandbox. No thresholds have been checked against rated levels: the owner's per-level AREDL tag lists are not in the repo yet. Not wired into the case file (schema v5 is Phase 4).
+Status: portable classifier and CLI built; tests pass in the sandbox. The length rule comes from the owner; no other threshold have been checked against rated levels: the owner's per-level AREDL tag lists are not in the repo yet. Not wired into the case file (schema v5 is Phase 4).
 
 ## Vocabulary
 
@@ -23,8 +23,8 @@ Active play excludes frames before the cube first moves and frames where it move
 | Basis | Tags | Rule |
 |---|---|---|
 | Measured | Cube, Ship, Ball, UFO, Wave, Robot, Spider, Duals | share of active time in that gamemode at least 10% (Duals: a second player on screen at least 5%) |
-| Provisional | XL | active time at least 120 s (GD's own XL class) |
-| | XXL | only when the owner gives a length (`Thresholds::xxlSeconds`); otherwise not measured |
+| Provisional | XL | active time from 120 s up to 180 s (owner, 2026-12-02: XL is 2 minutes) |
+| | XXL | active time of 180 s or more (owner: XXL is 3+ minutes). One length class per level, so XL is off once XXL applies |
 | | Fast-Paced | at least 50% of active time at 3x or 4x |
 | | Slow-Paced | at least 80% of active time at 0.7x or 1x |
 | | High CPS | at least 5% of 1 s windows (stepping 0.5 s) hold 8 or more presses |
@@ -39,8 +39,7 @@ Why so many are not measured: AREDL tags such as Timings, Chokepoints and Nerve 
 ## What it needs from the owner
 
 1. Per rated level, the AREDL tag list (the test set), and the session. With 10 or more levels the provisional thresholds can be checked and tuned; right now they are guesses.
-2. The length that counts as XXL.
-3. Whether any of the not-measured tags should get a rule from clearance or rhythm data, and which levels show it.
+2. Whether any of the not-measured tags should get a rule from clearance or rhythm data, and which levels show it.
 
 ## Next
 

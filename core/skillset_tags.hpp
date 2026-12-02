@@ -59,8 +59,8 @@ inline const char* basisName(Basis b) {
 
 // Provisional thresholds. None of these has been checked against rated levels.
 struct Thresholds {
-    double xlSeconds = 120.0;                 // GD's own length class: XL is over 2 minutes
-    std::optional<double> xxlSeconds;         // unknown: no XXL tag until the owner gives a length
+    double xlSeconds = 120.0;                 // owner, 2026-12-02: XL is 2 minutes up to the XXL length
+    std::optional<double> xxlSeconds = 180.0; // owner, 2026-12-02: XXL is 3 minutes or more; empty = no XXL tag
     double modeShare = 0.10;                  // a gamemode tag needs this share of active time
     double dualShare = 0.05;                  // Duals needs this share of active time
     double fastShare = 0.50;                  // Fast-Paced: share of time at 3x or 4x speed
@@ -281,8 +281,10 @@ inline Result classify(const Facts& facts, const Thresholds& th = {}) {
     set(Tag::Duals, Basis::Measured, dualTime / r.durationSeconds >= th.dualShare, dualTime / r.durationSeconds);
 
     // Length, speed, click rate: provisional rules.
-    set(Tag::Xl, Basis::Provisional, r.durationSeconds >= th.xlSeconds, r.durationSeconds);
-    if (th.xxlSeconds) set(Tag::Xxl, Basis::Provisional, r.durationSeconds >= *th.xxlSeconds, r.durationSeconds);
+    // A level has one length class: XL from xlSeconds up to xxlSeconds, XXL from xxlSeconds up.
+    const bool isXxl = th.xxlSeconds && r.durationSeconds >= *th.xxlSeconds;
+    set(Tag::Xl, Basis::Provisional, r.durationSeconds >= th.xlSeconds && !isXxl, r.durationSeconds);
+    if (th.xxlSeconds) set(Tag::Xxl, Basis::Provisional, isXxl, r.durationSeconds);
     set(Tag::FastPaced, Basis::Provisional, fastTime / r.durationSeconds >= th.fastShare, fastTime / r.durationSeconds);
     set(Tag::SlowPaced, Basis::Provisional, slowTime / r.durationSeconds >= th.slowShare, slowTime / r.durationSeconds);
     double windowShare = 0;

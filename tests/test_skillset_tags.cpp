@@ -44,16 +44,21 @@ int main() {
         assert(!get(r, Tag::Overall).present);   // another tag is present
     }
 
-    // Length: XL at 120 s; XXL only when the owner supplies a length.
+    // Length (owner, 2026-12-02): XL from 2 minutes, XXL from 3 minutes, one class per level.
     {
         auto r = classify(framesOf({{"cube", 130}}));
         assert(get(r, Tag::Xl).present && get(r, Tag::Xl).basis == Basis::Provisional);
-        assert(!get(r, Tag::Xxl).present && get(r, Tag::Xxl).basis == Basis::NotMeasured);
-        Thresholds th;
-        th.xxlSeconds = 125;
-        auto r2 = classify(framesOf({{"cube", 130}}), th);
-        assert(get(r2, Tag::Xxl).present && get(r2, Tag::Xxl).basis == Basis::Provisional);
+        assert(!get(r, Tag::Xxl).present && get(r, Tag::Xxl).basis == Basis::Provisional);
         assert(!get(classify(framesOf({{"cube", 119}})), Tag::Xl).present);
+        auto x = classify(framesOf({{"cube", 200}}));
+        assert(get(x, Tag::Xxl).present && !get(x, Tag::Xl).present);
+        auto edge = classify(framesOf({{"cube", 180}}));
+        assert(get(edge, Tag::Xxl).present && !get(edge, Tag::Xl).present);
+        // With no XXL length configured the tag is not measured and XL has no upper end.
+        Thresholds th;
+        th.xxlSeconds.reset();
+        auto n = classify(framesOf({{"cube", 200}}), th);
+        assert(get(n, Tag::Xl).present && !get(n, Tag::Xxl).present && get(n, Tag::Xxl).basis == Basis::NotMeasured);
     }
 
     // Speed: all time at 4x is Fast-Paced, not Slow-Paced; all at 1x is the reverse.
