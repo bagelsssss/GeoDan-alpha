@@ -226,3 +226,10 @@
 - Tests: all portable tests built and run on Ubuntu 24.04, g++ 13.3 (`-std=c++20 -Wall -Wextra -Werror -I. -Icore -Itools/src`). New tests for A20, A13, A15 and A18 each fail on the old code except A15's model/mapping tests, which test new fields.
 - Not verified: Geode build, in-game, and the real keyboard/mouse Deadlocked sessions (not in the repo). The scale is unchanged.
 - Next: on the PC, run `dan_cli --fit 6.5 <kb session> <mouse session>` on the tip of `scale-refit`, then set the constants from its output. Not promoted to `~/main-workflow`.
+
+### 2026-12-02 — Gmsd prototype (`workflow-claude/gmsd`, from `workflow-claude/master` at `ea7fd1b`)
+- Added: `core/gmsd_encoding.hpp`, `tests/test_gmsd_encoding.cpp`, `cli/gmsd_cli.cpp`, `cli/build_gmsd.sh`, `third_party/minacalc/` (MinaCalc from minacalc-rs at `99a9d6a`, MIT, with NOTICE.md and the Etterna licence), `docs/gmsd-prototype.md`. No mod code touched.
+- Licences: Etterna is MIT (LICENSE text copied); minacalc-rs is MIT per README and Cargo files, no top-level LICENSE file. Allowed by the owner (MIT, Apache-2.0, BSD).
+- Tests: the new suite passes; `gmsd_cli` builds with `-Wall -Wextra -Werror` (MinaCalc itself with `-w`). Steady-tap sanity runs and the four test-level sessions are in `docs/gmsd-prototype.md`.
+- Not done: comparison against the owner's estimates (real sessions are not in the repo); hazard-event encoding; mapping to the owner's scale; case file v5.
+- Not merged, not promoted.
