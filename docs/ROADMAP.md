@@ -31,13 +31,17 @@ A Geode mod for Geometry Dash 2.2081 (Geode 5.11.2, mod id `local.geodan-tools`)
 
 ## 4. New: Gmsd and skillset differentiation
 
-**Gmsd.** MinaCalc takes rows of (column bitmask, time) in 4, 6 or 7 keys and returns an overall rating plus stream, jumpstream, handstream, stamina, jackspeed, chordjack and technical. GD has no columns, so the encoding of a run into rows is the design question, and the one that decides whether Gmsd means anything. Candidates to test: one column per player (dual runs make real chords), columns by input type, columns by gamemode, and hazard events as extra columns. Hazard threading is invisible to a presses-only encoding, so Gmsd is a second opinion on rhythm and input density, not on tightness.
+**Naming.** Gmsd (Geometric Mina Standardized Difficulty) is the internal name only. Users see "Overall difficulty" (the number in the GeoDan hub) and the skillset panel. The skillset panel does not repeat the overall number.
+
+**Gmsd.** Its purpose is to run the level and judge how much of each skillset the level has. Example: a cube-and-wave-heavy level with high CPS. Its timings are likely to carry the level, and its stamina and high-CPS load is high. MinaCalc takes rows of (column bitmask, time) in 4, 6 or 7 keys and returns an overall rating plus stream, jumpstream, handstream, stamina, jackspeed, chordjack and technical. GD has no columns, so the encoding of a run into rows is the design question, and the one that decides whether the number means anything. Candidates to test: one column per player (dual runs make real chords), columns by input type, columns by gamemode, and hazard events as extra columns. Hazard threading is invisible to a presses-only encoding, so Gmsd is a second opinion on rhythm and input density, not on tightness.
+
+**Carries.** The share of the level's difficulty that each gamemode or skill carries (for example Cube 62%, Wave 21%, Ship 9%). It is shown in the stats panel and labels the level's primary carry. It comes from the same gamemode and pattern data as the skillset tags.
 
 Prototype plan, in order:
 1. Get the MinaCalc C++ (`minacalc-rs` vendors it, MIT per its Cargo files; no top-level LICENSE file was seen, so keep the notices and re-check).
 2. Build a small CLI, `cli/gmsd_cli.cpp`, outside the Geode mod. Input: a session folder or `inputs.csv`.
 3. Run it on Jumper, both Fingerdash runs, Hexagon Force (dual) and the anchors, with several encodings, and compare against your own estimates.
-4. If an encoding separates levels sensibly, fit a map from Gmsd to your scale the way the Dan mapping is fitted, then add `gmsd` to the case file (schema v5, optional, null when not measured).
+4. If an encoding separates levels sensibly, fit a map from Gmsd to your scale the way the Dan mapping is fitted, then add `gmsd` (and the skillset shares and carries) to the case file (schema v5, optional, null when not measured).
 5. Add a disagreement note when Dan and Gmsd are far apart. It is a flag, not an error.
 
 **Skillset tagging.** AREDL tags come from level structure (gamemode shares, speeds, gaps, memory), not from presses, so they are measured from what we already record: per-frame gamemode, speed, clearance and input rhythm. Gmsd's pattern shares add the rhythm side. Output: a main skillset and secondary skillsets with shares, in the case file. It needs your AREDL tag lists for the levels you rate, as the test set.
@@ -50,6 +54,15 @@ Decided by you on 2026-12-02:
 - A GeoDan button replaces the TOOLS button. It is based on the old GeoDan Dan button.
 - It sits literally at the bottom-right corner of the screen, below the play button in the pause menu, not inside a context menu.
 - The tools options live inside it.
+
+Mockup: https://claude.ai/artifact/XZW2f4UWV8uE1Yij4MYYKA (private; PC and phone views, dan sublevels, skillset panel). Source: `docs/mockups/geodan-hub.html` and `docs/mockups/assets/dan-base.jpg` (copied in the handoff commit).
+
+Decided from the mockup (2026-12-02):
+- Dan badge: the dan symbol image with sublevel marks on top. Five states: low (two dashes), low/mid (one dash), mid (none), mid/high (one plus), high (two pluses).
+- The hub shows the badge, the dan estimate, the overall difficulty, and an Analyze button at the bottom.
+- The + at the top right of the hub opens the stats panel: skillsets and carries. The overall number is not repeated there.
+- Only the Alpha symbol image exists so far. Numerals 1 to 10 and the other Greek letters need their own images.
+- Licence: the badge images come from screenshots of mania-tracker. Check the licence before the mod ships them.
 
 Needs your sketch before code: the button's look and size, what the hub shows and in what order, whether the level page keeps one, and where the Dan result and the analyze action go. Until then the existing TOOLS button stays, so nothing regresses.
 
@@ -103,7 +116,8 @@ Platformer ladders (every level is analysed as Classic until then), the Memory s
 
 | Decision | Needed from | Blocks |
 |---|---|---|
-| GeoDan button sketch | You | Phase 2 item 4 |
+| GeoDan button sketch | Done (mockup) | Phase 2 item 4 can start |
+| Dan symbol images for 1 to 10 and other letters | You | Full badge set |
 | Gmsd encoding of a GD run | The Phase 1 prototype, then you | Phase 4 |
 | AREDL tag lists for rated levels | You | Skillset tagging test set |
 | A38 rule change for capture freezes | You | Sessions with a hitch stay rejected |

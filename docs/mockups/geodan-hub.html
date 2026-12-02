@@ -1,0 +1,322 @@
+<!doctype html>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>GeoDan hub mockup</title>
+<style>
+/* Layout: the pause screen with the GeoDan button in its bottom-right corner, on a PC frame and a
+   phone frame. The hub opens from that button; the + opens the overall-difficulty stats panel.
+   The Dan badge is the symbol image with its sublevel marks drawn on top. */
+:root {
+  --bg: #efeaf4;
+  --panel: #ffffff;
+  --card: #f6f2fa;
+  --fg: #1c1826;
+  --muted: #6d6480;
+  --line: #ddd5e8;
+  --accent: #c2611c;
+  --accent-ink: #ffffff;
+  --good: #1f7a55;
+  --dim: #b8aec6;
+  --badge-bg: #1c1826;
+  --badge-fg: #fff3e4;
+  --screen: #2b2540;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111017;
+    --panel: #1b1924;
+    --card: #232030;
+    --fg: #efeaf6;
+    --muted: #a39bb3;
+    --line: #35304a;
+    --accent: #f5a25d;
+    --accent-ink: #1a1208;
+    --good: #7fd1a8;
+    --dim: #4d4660;
+    --badge-bg: #f5a25d;
+    --badge-fg: #1a1208;
+    --screen: #0b0a10;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111017;
+  --panel: #1b1924;
+  --card: #232030;
+  --fg: #efeaf6;
+  --muted: #a39bb3;
+  --line: #35304a;
+  --accent: #f5a25d;
+  --accent-ink: #1a1208;
+  --good: #7fd1a8;
+  --dim: #4d4660;
+  --badge-bg: #f5a25d;
+  --badge-fg: #1a1208;
+  --screen: #0b0a10;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Inter, system-ui, sans-serif;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 40px;
+  line-height: 1.45;
+}
+h1, h2, .display { font-family: "Space Grotesk", Inter, system-ui, sans-serif; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; text-wrap: balance; }
+h2 { font-size: 0.95rem; margin: 0 0 10px; letter-spacing: 0.02em; }
+.sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 22px; max-width: 60ch; }
+.label {
+  font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); font-weight: 600;
+}
+.note { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }
+.wrap { display: flex; flex-direction: column; gap: 28px; }
+.views { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.frame-pc { flex: 1 1 560px; min-width: 0; }
+.frame-phone { flex: 0 1 300px; min-width: 0; }
+
+/* Dan badge: the symbol image (its own dark tile) with the sublevel marks on top.
+   Marks: low = two dashes, mid-low = one dash, mid = none, mid-high = one plus, high = two pluses. */
+.dan {
+  position: relative; display: inline-block; line-height: 0;
+  border-radius: 10px; overflow: hidden; flex: 0 0 auto;
+}
+.dan img { height: 96px; width: auto; display: block; }
+.dan .marks {
+  position: absolute; left: 66%; top: 24%;
+  display: flex; gap: 4px; align-items: center;
+}
+.dan .d {
+  display: block; width: 12px; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #ffb24a, #e8503c);
+  box-shadow: 0 0 0 1px #2a1b1b;
+}
+.dan .p { position: relative; display: block; width: 12px; height: 12px; }
+.dan .p::before, .dan .p::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px;
+  border-radius: 2px; background: linear-gradient(90deg, #ffb24a, #e8503c);
+  box-shadow: 0 0 0 1px #2a1b1b;
+}
+.dan .p::after { transform: rotate(90deg); }
+.dan .s { display: none; }
+.dan.lvl-low .s-low, .dan.lvl-lowmid .s-lowmid, .dan.lvl-mid .s-mid,
+.dan.lvl-midhigh .s-midhigh, .dan.lvl-high .s-high { display: flex; }
+.dan .s-low { display: none; }
+.dan.lvl-low .s-low { display: flex; }
+.dan.lvl-lowmid .s-lowmid { display: flex; }
+.dan.lvl-mid .s-mid { display: none; }
+.dan.lvl-midhigh .s-midhigh { display: flex; }
+.dan.lvl-high .s-high { display: flex; }
+.dan .s-lowmid, .dan .s-midhigh, .dan .s-high { display: none; }
+.dan.lvl-lowmid .s-lowmid, .dan.lvl-midhigh .s-midhigh, .dan.lvl-high .s-high { display: flex; }
+
+.states { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.state { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.state .label { font-size: 0.65rem; }
+
+/* A screen mock: the pause menu, the bottom-right GeoDan button, the hub panel. */
+.screen {
+  position: relative;
+  background: var(--screen);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  min-height: 380px;
+}
+.screen-pc { aspect-ratio: 16 / 9; min-height: 0; }
+.screen-phone { aspect-ratio: 9 / 19.5; min-height: 0; }
+.pause-title {
+  position: absolute; left: 50%; top: 14%; transform: translateX(-50%);
+  font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: 0.08em;
+  color: #f2eefa; opacity: 0.85; font-size: 0.85rem;
+}
+.pause-btn {
+  position: absolute; left: 50%; top: 30%; transform: translateX(-50%);
+  width: 46%; max-width: 220px; height: 13%;
+  border-radius: 999px; background: #3e3658; color: #f2eefa;
+  display: grid; place-items: center; font-weight: 700; font-size: 0.8rem;
+}
+.pause-btn.secondary { top: 46%; background: #2f2847; }
+.geodan-btn {
+  position: absolute; right: 12px; bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px 8px 8px; border-radius: 12px;
+  background: var(--badge-bg); color: var(--badge-fg);
+  border: 0; font: inherit; font-weight: 700; font-size: 0.8rem;
+  cursor: pointer;
+}
+.geodan-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.geodan-btn .mini {
+  width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+  background: rgba(0,0,0,0.18); overflow: hidden;
+}
+.geodan-btn .mini img { height: 26px; width: auto; display: block; }
+
+/* The hub panel that opens from the GeoDan button. */
+.hub {
+  position: absolute; inset: 8% 6% 14%;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden;
+}
+.hub-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.hub-top .plus {
+  width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg); font: inherit; font-size: 1.2rem; cursor: pointer;
+  display: grid; place-items: center; flex: 0 0 auto;
+}
+.hub-top .plus:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hub-body { display: grid; grid-template-columns: auto 1fr; gap: 14px 18px; align-items: center; min-width: 0; }
+.estimate { font-family: "Space Grotesk", sans-serif; font-size: 1rem; color: var(--muted); }
+.estimate b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.overall { text-align: right; min-width: 0; }
+.overall .v { font-family: "Space Grotesk", sans-serif; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.analyze {
+  margin-top: auto; align-self: stretch; height: 44px; border-radius: 12px; border: 0;
+  background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer;
+}
+.analyze:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+.rule { height: 2px; background: var(--fg); opacity: 0.8; border-radius: 2px; }
+
+/* The stats panel opened by +: skillsets and carries. Overall is shown in the hub, not repeated. */
+.stats { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stats-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stats-head .title { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 1rem; }
+.chip { font-size: 0.7rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.on { color: var(--good); border-color: var(--good); }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.skill { background: var(--card); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.skill .v { font-family: "Space Grotesk", sans-serif; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.skill .k { font-size: 0.7rem; color: var(--muted); }
+.carry-row { display: flex; flex-direction: column; gap: 6px; }
+.carry { display: grid; grid-template-columns: 74px 1fr 40px; gap: 8px; align-items: center; font-size: 0.8rem; }
+.carry .bar { height: 8px; border-radius: 999px; background: var(--card); overflow: hidden; }
+.carry .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.carry .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.patterns { font-size: 0.78rem; color: var(--muted); margin: 0; }
+.patterns b { color: var(--fg); font-weight: 600; }
+.carries-note { font-size: 0.78rem; color: var(--muted); margin: 0; }
+
+@media (max-width: 520px) {
+  .pause-title { font-size: 0.75rem; }
+  .dan img { height: 72px; }
+  .dan .marks { left: 66%; top: 22%; }
+  .overall .v { font-size: 1.8rem; }
+  .hub { inset: 6% 5% 15%; padding: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hub { animation: rise 180ms ease-out both; }
+}
+@keyframes rise { from { transform: translateY(6px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>GeoDan hub</h1>
+    <p class="sub">The GeoDan button sits in the bottom-right corner of the pause screen, below the play button. It opens the hub: the Dan badge, the dan estimate, the overall difficulty and Analyze. The + opens the stats panel. Numbers are examples.</p>
+  </header>
+
+  <section aria-labelledby="states-h">
+    <h2 id="states-h" class="label">Dan sublevels</h2>
+    <div class="states">
+      <div class="state"><span class="dan lvl-low" role="img" aria-label="low"><img src="assets/dan-base.jpg" alt=""><span class="marks"><span class="d"></span><span class="d"></span></span></span><span class="label">low</span></div>
+      <div class="state"><span class="dan lvl-lowmid" role="img" aria-label="low/mid"><img src="assets/dan-base.jpg" alt=""><span class="marks"><span class="d"></span></span></span><span class="label">low/mid</span></div>
+      <div class="state"><span class="dan lvl-mid" role="img" aria-label="mid"><img src="assets/dan-base.jpg" alt=""></span><span class="label">mid</span></div>
+      <div class="state"><span class="dan lvl-midhigh" role="img" aria-label="mid/high"><img src="assets/dan-base.jpg" alt=""><span class="marks"><span class="p"></span></span></span><span class="label">mid/high</span></div>
+      <div class="state"><span class="dan lvl-high" role="img" aria-label="high"><img src="assets/dan-base.jpg" alt=""><span class="marks"><span class="p"></span><span class="p"></span></span></span><span class="label">high</span></div>
+    </div>
+    <p class="note">Badges are drawn from the dan symbol image with the marks on top. The symbol shown is the Alpha one only because it is the one provided; the other ranks need their own images.</p>
+  </section>
+
+  <div class="views">
+    <!-- PC view -->
+    <section class="frame-pc" aria-labelledby="pc-h">
+      <h2 id="pc-h" class="label">PC view, hub open</h2>
+      <div class="screen screen-pc">
+        <div class="pause-title">PAUSED</div>
+        <div class="pause-btn">Resume</div>
+        <div class="pause-btn secondary">Restart</div>
+        <div class="hub" role="dialog" aria-label="GeoDan hub">
+          <div class="hub-top">
+            <span class="dan lvl-high" role="img" aria-label="Alpha, high"><img src="assets/dan-base.jpg" alt=""><span class="marks"><span class="p"></span><span class="p"></span></span></span>
+            <button class="plus" aria-label="Open stats panel" title="Stats">+</button>
+          </div>
+          <div class="hub-body">
+            <div class="estimate">Dan estimate <b>11.xx</b></div>
+            <div class="overall">
+              <div class="label">Overall difficulty</div>
+              <div class="v">24.40</div>
+            </div>
+          </div>
+          <div class="rule" aria-hidden="true"></div>
+          <button class="analyze">Analyze this level</button>
+        </div>
+        <button class="geodan-btn" aria-label="GeoDan"><span class="mini"><img src="assets/dan-base.jpg" alt=""></span>GeoDan</button>
+      </div>
+      <p class="note">Example level. Numbers are placeholders for the layout.</p>
+    </section>
+
+    <!-- Phone view -->
+    <section class="frame-phone" aria-labelledby="ph-h">
+      <h2 id="ph-h" class="label">Phone view, stats panel open</h2>
+      <div class="screen screen-phone">
+        <div class="pause-title">PAUSED</div>
+        <div class="hub" role="dialog" aria-label="GeoDan stats" style="inset: 6% 5% 15%;">
+          <div class="hub-top">
+            <span class="dan lvl-high" role="img" aria-label="Alpha, high"><img src="assets/dan-base.jpg" alt=""><span class="marks"><span class="p"></span><span class="p"></span></span></span>
+            <button class="plus" aria-label="Back to hub" title="Back">&times;</button>
+          </div>
+          <div class="stats">
+            <div class="stats-head">
+              <span class="title">Skillsets</span>
+              <span class="chip on">Carry: Cube</span>
+            </div>
+            <div class="skill-grid">
+              <div class="skill"><div class="v">22.1</div><div class="k">Stamina</div></div>
+              <div class="skill"><div class="v">19.8</div><div class="k">High CPS</div></div>
+              <div class="skill"><div class="v">17.2</div><div class="k">Timing</div></div>
+            </div>
+            <div class="carry-row" aria-label="Carries">
+              <div class="carry"><span>Cube</span><span class="bar"><i style="width:62%"></i></span><span class="pct">62%</span></div>
+              <div class="carry"><span>Wave</span><span class="bar"><i style="width:21%"></i></span><span class="pct">21%</span></div>
+              <div class="carry"><span>Ship</span><span class="bar"><i style="width:9%"></i></span><span class="pct">9%</span></div>
+            </div>
+            <p class="patterns"><b>Patterns</b> cube timings, wave corridors, bursts of high CPS</p>
+          </div>
+          <button class="analyze" style="margin-top:auto;">Analyze this level</button>
+        </div>
+      </div>
+      <p class="note">Example. Skillsets and carries are placeholders.</p>
+    </section>
+  </div>
+
+  <!-- Stats panel at full width -->
+  <section aria-labelledby="stats-h">
+    <h2 id="stats-h" class="label">Stats panel, full width</h2>
+    <div class="hub" style="position: static; min-height: 0; inset: auto;">
+      <div class="stats">
+        <div class="stats-head">
+          <span class="title">Skillsets</span>
+          <span class="chip on">Primary carry: Cube</span>
+        </div>
+        <div class="skill-grid">
+          <div class="skill"><div class="v">22.1</div><div class="k">Stamina</div></div>
+          <div class="skill"><div class="v">19.8</div><div class="k">High CPS</div></div>
+          <div class="skill"><div class="v">17.2</div><div class="k">Timing</div></div>
+          <div class="skill"><div class="v">15.6</div><div class="k">Precision</div></div>
+          <div class="skill"><div class="v">12.9</div><div class="k">Wave</div></div>
+        </div>
+        <div class="carry-row" aria-label="Carries">
+          <div class="carry"><span>Cube</span><span class="bar"><i style="width:62%"></i></span><span class="pct">62%</span></div>
+          <div class="carry"><span>Wave</span><span class="bar"><i style="width:21%"></i></span><span class="pct">21%</span></div>
+          <div class="carry"><span>Ship</span><span class="bar"><i style="width:9%"></i></span><span class="pct">9%</span></div>
+        </div>
+        <p class="carries-note">Carries say which gamemode or skill the level's difficulty rests on. Here the cube sections carry most of the work, so timings count most. High CPS adds stamina pressure on top.</p>
+      </div>
+    </div>
+  </section>
+</div>
