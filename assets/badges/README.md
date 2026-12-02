@@ -12,7 +12,7 @@
 
 Files are named `NN_name[_suffix].png`, for example `11_alpha_pp.png`. `manifest.json` has each symbol's glyph height and canvas size.
 
-The marks are generated, not drawn: each takes its symbol's own outline (measured as a colour profile from the edge inwards) and its own fill gradient (fitted direction and colour ramp). Regenerate with the scripts in `tools/badges/` if the base art changes.
+The marks are generated to match the hand-made reference marks: the same ring structure (black, dark, tinted ring, gradient core), a 10 px gap between the two marks, and a soft shadow. The ring is tinted along each symbol's own gradient. Regenerate with `tools/badges/`.
 
 ## Licence
 The symbols are based on the Pusab font. Its licence (Flat-it, freeware, commercial and non-commercial use allowed, credit optional) is in `Flat-it_License.txt`. Credit "Flat-it" in the mod's credits as a courtesy.
