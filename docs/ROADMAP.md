@@ -1,6 +1,6 @@
 # GeoDan roadmap
 
-Written 2026-12-02. Status words match `docs/BUGLOG.md`: **verified** means built and checked on the PC with real sessions, **fixed-untested** means the code exists but has not been checked on the PC, **planned** means no code. Estimates are Claude's, in working time, and exclude the time you need to build, play and record.
+Written 2026-12-02, updated the same day with the owner's decisions (see section 9). Status words match `docs/BUGLOG.md`: **verified** means built and checked on the PC with real sessions, **fixed-untested** means the code exists but has not been checked on the PC, **planned** means no code. Estimates are Claude's, in working time, and exclude the time you need to build, play and record.
 
 ## 1. What GeoDan is
 
@@ -17,8 +17,8 @@ A Geode mod for Geometry Dash 2.2081 (Geode 5.11.2, mod id `local.geodan-tools`)
 | **Case file** | One versioned JSON per session (`case_file.json`). Schema v4. Older files still read. | Verified up to v3; v4 fixed-untested |
 | **Dan Analyzer ("judge")** | Skill solver, Dan mapping through the 22 Robtop anchors, scorer, `dan_cli`. | Built, constants provisional. Not meaningful until there are more anchors |
 | **Gmsd** (Geometric Mina Standardized Difficulty) | A second, independent difficulty number built on MinaCalc, with skillset shares. Sits beside the Dan score, never mixed into it. | Planned, prototype next, see section 4 |
-| **Skillset tagging** | Differentiates the main skill from the other skillsets, using AREDL filters (Cube, Ship, Ball, Wave, Circles, Unbalanced, Chokepoints, Nerve Control, High CPS and so on). | Planned, section 4 |
-| **Simulator** | A robot that plays the level in place of a human, found by trial and error, then re-checks swag routes. | Planned. Trajectory model is the groundwork |
+| **Skillset tagging** | Differentiates the main skill from the other skillsets, using AREDL filters (Cube, Ship, Ball, Wave, Circles, Unbalanced, Chokepoints, Nerve Control, High CPS and so on). | Planned, section 4. Tag vocabulary is fixed (29 tags, section 4) |
+| **Simulator** | A robot that plays the level in place of a human, found by trial and error, then re-checks swag routes. | Planned. Trajectory model P1 (cube over blocks, speed portals) is built on branch `workflow-claude/trajectory-p1`, fixed-untested on the PC, not merged |
 | **Macro bot** | Replays an input sequence frame-accurately so the recorder can capture the simulator's run. | Planned. Listed in the tool registry as "Later" |
 
 ## 3. The pipeline
@@ -46,6 +46,16 @@ Prototype plan, in order:
 
 **Skillset tagging.** AREDL tags come from level structure (gamemode shares, speeds, gaps, memory), not from presses, so they are measured from what we already record: per-frame gamemode, speed, clearance and input rhythm. Gmsd's pattern shares add the rhythm side. Output: a main skillset and secondary skillsets with shares, in the case file. It needs your AREDL tag lists for the levels you rate, as the test set.
 
+**Tag vocabulary (fixed by the owner, 2026-12-02, from the AREDL tag filter).** The version tags (2.2 down to 1.5), Medium, Long and NONG are not used. Kept, 29 tags:
+- Length: XL, XXL.
+- Structure and rhythm: 2P, Circles, Clicksync, Fast-Paced, Slow-Paced, Timings, Chokepoints, Unbalanced, High CPS, Flow, Nerve Control.
+- Reading and gimmicks: Learny, Memory, Gimmicky, Mirror, Bossfight.
+- Gamemodes: Cube, Ship, Ball, UFO, Wave, Robot, Spider.
+- Swing and duals: Old Swing, New Swing, Duals.
+- Catch-all: Overall.
+
+Memory stays in the vocabulary but has no classifier (see Phase 6). XL and XXL come from level length, which the recorder knows from the run.
+
 ## 5. The GeoDan button (design in progress)
 
 Facts today: `tools/src/main.cpp` adds a "TOOLS" text button at the bottom right of the pause screen and of the level page, which opens a popup with a pill switch per tool (`core/tool_registry.hpp`).
@@ -61,8 +71,8 @@ Decided from the mockup (2026-12-02):
 - Dan badge: the dan symbol image with sublevel marks on top. Five states: low (two dashes), low/mid (one dash), mid (none), mid/high (one plus), high (two pluses).
 - The hub shows the badge, the dan estimate, the overall difficulty, and an Analyze button at the bottom.
 - The + at the top right of the hub opens the stats panel: skillsets and carries. The overall number is not repeated there.
-- Only the Alpha symbol image exists so far. Numerals 1 to 10 and the other Greek letters need their own images.
-- Licence: the badge images come from screenshots of mania-tracker. Check the licence before the mod ships them.
+- The owner supplied one sheet (4K regular) with the numerals 1 to 10 and the Greek letters alpha to kappa. It is a single screenshot; the badge set still has to be cut into 20 images, which needs the owner's OK first (image making is user-interrupted).
+- Licence: the badge art comes from screenshots of mania-tracker. The code of its fork (`mania-hub-copy`) is MIT, but that does not cover the images. Check the image licence before the mod ships them; until then the mod uses placeholders.
 
 Needs your sketch before code: the button's look and size, what the hub shows and in what order, whether the level page keeps one, and where the Dan result and the analyze action go. Until then the existing TOOLS button stays, so nothing regresses.
 
@@ -100,8 +110,8 @@ Case file v5, the Gmsd to scale map, skillset tags, disagreement flag, hub displ
 2. Macro bot in the Geode mod: frame-accurate replay, recorded by the existing recorder.
 3. Simulator: beam search at 240 Hz, swag-route re-check, the coins and routes popup.
 
-### Phase 6, later
-Platformer ladders (every level is analysed as Classic until then), the Memory skillset (pathway scan, 10 or more unclear decisions plus a severity gate), Android 64-bit test, a repo LICENSE decision.
+### Phase 6, not planned
+Dropped by the owner on 2026-12-02: platformer ladders (every level stays analysed as Classic), the Memory skillset classifier, and the Android 64-bit test. They come back only if the owner reopens them. The repo LICENSE decision stays open (section 8).
 
 ## 7. Working rules
 
@@ -111,15 +121,26 @@ Platformer ladders (every level is analysed as Classic until then), the Memory s
 - Image, art and video making is user-interrupted before confirmation.
 - Do not look in the user's `geode/mods/mods` folder; it holds old GeoDan builds.
 - Rebuild only what changed (incremental, no clean): `cd tools && geode build --ninja`.
+- Licences: new code and dependencies must be MIT, Apache-2.0 or BSD. EPL-2.0 is accepted for the Eclipse port only (section 9).
+- No PC access right now (from 2026-12-02): only work that builds and tests in the sandbox (`core/`, `cli/`, `tests/`, docs) goes ahead. Mod code stays unwritten or is marked fixed-untested.
 
 ## 8. Open decisions
 
 | Decision | Needed from | Blocks |
 |---|---|---|
 | GeoDan button sketch | Done (mockup) | Phase 2 item 4 can start |
-| Dan symbol images for 1 to 10 and other letters | You | Full badge set |
+| Dan symbol images for 1 to 10 and other letters | Done (one sheet received); cutting it into 20 images needs your OK | Full badge set |
 | Gmsd encoding of a GD run | The Phase 1 prototype, then you | Phase 4 |
-| AREDL tag lists for rated levels | You | Skillset tagging test set |
+| AREDL tag lists for rated levels | You (the tag vocabulary is done) | Skillset tagging test set |
 | A38 rule change for capture freezes | You | Sessions with a hitch stay rejected |
-| Repo LICENSE | You | None |
+| Repo LICENSE | You, from MIT, Apache-2.0 or BSD | None |
 | Solver constants and pass tolerance | Anchors | Phase 3 |
+| Badge image licence (mania-tracker screenshots) | You or the source | Shipping the badges |
+
+## 9. Decisions log
+
+2026-12-02, owner:
+- Phase 6 is dropped: no platformer, no Memory classifier, no Android.
+- Licences: MIT, Apache-2.0 and BSD may be used. EPL-2.0 is accepted for the Eclipse trajectory port (`tools/src/eclipse_*`, see `THIRD_PARTY_NOTICES.md`); those files stay under EPL-2.0 and the rest of the repo is not affected. MinaCalc is MIT, so Gmsd is allowed; its top-level LICENSE file still has to be checked when the code is fetched.
+- XL and XXL stay in the skillset tag list; version tags, Medium, Long and NONG are out.
+- The PC is not available for now; Phase 2 waits.

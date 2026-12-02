@@ -31,6 +31,7 @@ Branch state at handoff:
 | `workflow-claude/unclassified-onscreen` | `08f8a2f` | A37 on top of A27 | Yes, merged as `fbc7826` then master pushed | Yes |
 | `workflow-claude/player-outer-box` | `f4769b4` | A29 (outer box, schema v4), based on master `113058e` | **No** | **No** (PC build and recording pending) |
 | `workflow-claude/roadmap` | latest commit on this branch | `docs/ROADMAP.md`, `docs/HANDOFF.md`, `docs/mockups/` | **No** | Docs only |
+| `workflow-claude/trajectory-p1` | `250ca90` | Trajectory model P1 (cube over blocks, walk-off, speed portals), replay driver, tests on four recorded sessions. Portable code and tests only; based on `level-objects` | **No** | Portable tests pass in the sandbox; nothing for the PC |
 | `workflow-claude/solid-clearance` | `a976f73` | A27 (already in master through `unclassified-onscreen`) | Via master | Yes |
 
 Pending work that is not on master:
@@ -69,7 +70,7 @@ Current portable tests: 33 suites, all passing (`bash` loop in section 6).
 - The + at the top right of the hub opens the stats panel: skillsets and carries. The overall number is not repeated there.
 - User-facing name for Gmsd is "Overall difficulty". "Gmsd" is the internal name only.
 - Dan sublevels: low (two dashes), low/mid (one dash), mid (no marks), mid/high (one plus), high (two pluses).
-- Only the Alpha symbol image has been supplied. Numerals 1 to 10 and the other letters need their own images from the owner.
+- The owner supplied one sheet with the numerals 1 to 10 and the Greek letters alpha to kappa (2026-12-02). Cutting it into 20 images needs the owner's OK first. The mod uses placeholders until then.
 - Licence: the badge images come from mania-tracker screenshots. Check its licence before the mod ships them. Until then, use placeholders in the mod.
 
 ## 7. Commands
@@ -112,6 +113,13 @@ The session folder for the CLIs is the folder with `manifest.json`. Session file
 - The Fingerdash freeze (A38) is real. Tell the owner to avoid alt-tabbing or pausing during recordings.
 - Jumper shows 61 presses with no takeoff and 27 unexplained deviations on a trusted run. Not yet explained. Do not treat these as fixed.
 - Anchor sessions recorded before A29 are inner-box; keep them out of outer-box scoring.
+
+## 8b. Decisions from 2026-12-02 (owner)
+
+- No PC access for now. Do only sandbox work (`core/`, `cli/`, `tests/`, docs). Do not write mod code that cannot be tested without saying so.
+- Phase 6 is dropped (no platformer, Memory classifier or Android).
+- Licences: MIT, Apache-2.0, BSD allowed; EPL-2.0 accepted for the Eclipse port only.
+- Skillset tag vocabulary is fixed at 29 tags (the AREDL list without version tags, Medium, Long and NONG; XL and XXL kept). See `docs/ROADMAP.md` section 4.
 
 ## 9. What not to do
 
