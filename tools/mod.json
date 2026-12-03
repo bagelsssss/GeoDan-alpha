@@ -16,7 +16,7 @@
       "importance": "required"
     }
   },
-  "description": "Debug tools for GeoDan: hitboxes, hitbox trail and level recorder. Diagnostic only; never changes collision or physics. Switch them on from the TOOLS button on the pause menu.",
+  "description": "Debug tools for GeoDan: hitboxes, hitbox trail and level recorder. Diagnostic only; never changes collision or physics. Open the GeoDan button on the pause menu, then Tools, to switch them on.",
   "settings": {
     "hitboxes": {
       "type": "bool",
