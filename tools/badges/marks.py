@@ -68,7 +68,7 @@ def make_mark(kind,Hg,ratio,dirv,ramp,F,ring_fixed=None):
     comp=Image.fromarray(base.astype(np.uint8),'RGBA'); comp.alpha_composite(img,(pad,pad))
     return comp
 out='assets/badges'; os.makedirs(out,exist_ok=True)
-for f in glob.glob(out+'/*.png'): os.remove(f)
+for f in glob.glob(out+'/[0-9]*.png'): os.remove(f)
 manifest={}
 for f in sorted(glob.glob('tools/badges/base/*.png')):
     nn,name=os.path.basename(f)[:-4].split('_',1); F=FILL_DEPTH[nn]
