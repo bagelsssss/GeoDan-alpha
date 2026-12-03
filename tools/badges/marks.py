@@ -60,6 +60,7 @@ def make_mark(kind,Hg,ratio,dirv,ramp,F,ring_fixed=None):
     pm=pm.reshape(Hc//SS,SS,Wc//SS,SS,4).mean((1,3))
     al=pm[...,3]; rgb=np.where(al[...,None]>0,pm[...,:3]/np.maximum(al[...,None],1e-6)*255.,0)
     img=Image.fromarray(np.clip(np.dstack([rgb,al]),0,255).astype(np.uint8),'RGBA')
+    img=img.crop(img.getbbox()); al=np.array(img)[...,3].astype(float)
     pad=12; W2,H2=img.width+2*pad,img.height+2*pad
     sh=np.zeros((H2,W2)); sh[pad+4:pad+4+img.height,pad:pad+img.width]=al/255.
     sh=ndi.gaussian_filter(sh,4)*0.45
@@ -67,7 +68,7 @@ def make_mark(kind,Hg,ratio,dirv,ramp,F,ring_fixed=None):
     comp=Image.fromarray(base.astype(np.uint8),'RGBA'); comp.alpha_composite(img,(pad,pad))
     return comp
 out='assets/badges'; os.makedirs(out,exist_ok=True)
-for f in glob.glob(out+'/*'): os.remove(f)
+for f in glob.glob(out+'/*.png'): os.remove(f)
 manifest={}
 for f in sorted(glob.glob('tools/badges/base/*.png')):
     nn,name=os.path.basename(f)[:-4].split('_',1); F=FILL_DEPTH[nn]
