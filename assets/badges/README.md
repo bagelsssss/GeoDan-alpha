@@ -17,5 +17,5 @@ The marks are generated to match the hand-made reference marks: the same ring st
 ## Licence
 The symbols are based on the Pusab font. Its licence (Flat-it, freeware, commercial and non-commercial use allowed, credit optional) is in `Flat-it_License.txt`. Credit "Flat-it" in the mod's credits as a courtesy.
 
-## Delta
-The delta base is rebuilt from a hand-made reference (prominent upper hook) with `tools/badges/gen_delta.py`; the other 19 come from the symbol sheet.
+## Delta and gamma
+These two bases are rebuilt from hand-made references (delta: prominent upper hook; gamma: asymmetric hook with a straight stem) with `tools/badges/gen_from_reference.py`, which keeps the reference's shape and colours and gives it the same outline layers as the others. The other 18 come from the symbol sheet.
